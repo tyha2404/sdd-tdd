@@ -19,5 +19,5 @@ A bug fix needs no spec: write a test that reproduces the bug, record it with `s
 bug, then record `green` with the same id and arguments. The id is the ticket's, or a short name such as `BUG-empty-cart`. Docs,
 packaging and pure styling are done directly.
 
-The `speckit-*` skills, `scripts/tdd` and `.specify/` (except `memory/` and `tdd.json`) are installed by `sdd-tdd`. Do not
-edit them by hand.
+The `speckit-*` skills, `scripts/tdd` and `.specify/` (except `memory/`, `project/` and `tdd.json`) are installed by `sdd-tdd`. Do
+not edit them by hand: rules of this project for a step or template go into `.specify/project/`, then run `sdd-tdd init` again.

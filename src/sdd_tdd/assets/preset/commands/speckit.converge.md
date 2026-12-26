@@ -9,7 +9,8 @@ Apply these rules in the assessment below:
 - An acceptance scenario or edge case that works but has no automated test is a `partial` finding, unless the Test
   Strategy of plan.md marks it "manual".
 - Run `scripts/tdd check`. Each task it names is a finding against the test-first rule.
-- An edge case that the code handles or meets but spec.md does not list is a finding too: propose it to the user for the spec.
+- An edge case that the code handles or meets but spec.md does not list is a finding too, also when it has a test already.
+  Propose it to the user for the spec, with the next free id (`EC7`), and use that id in the task you append.
 - A test at the wrong level is a `partial` finding: an e2e test that goes around the product's real entrance, or an
   integration test that replaces the service it is about with a mock.
 - Read the tests too: one that would still pass with the behavior removed is a `partial` finding.

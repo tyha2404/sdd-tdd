@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.0 - unreleased
+
+- `.specify/project/` holds a project's own rules for the steps and templates. `init` adds them to the installed ones, so they survive
+  updates.
+- An edge case found late, while coding, in `converge` or by hand, goes into `spec.md` with an id, not only into a test.
+- State of workflow runs stays out of git, and `init` keeps the lines you added to `.specify/.gitignore`.
+- The implement step knows that cargo needs `--no-fail-fast` when a test is in several test files.
+
 ## 1.0.2 - 2026-12-26
 
 - Acceptance scenarios (`US1/AC1`) and edge cases (`EC1`) have ids in `spec.md`, and `scripts/tdd check` fails while one has no test.

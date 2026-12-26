@@ -31,6 +31,7 @@ They meet in `.specify/tdd.json`: `detect.py` writes its `suites` and `gate`, `a
 - `Installer.write` keeps a file the project edited, by comparing it with the hashes in `.specify/sdd-tdd.json`. The constitution and a `tdd.json` that has suites are never replaced, not even with `--force`.
 - It stops when files Spec Kit would overwrite have uncommitted changes, unless `--force` is given.
 - `CLAUDE.md` / `AGENTS.md` in the target only get the block between the `sdd-tdd` markers (`assets/agents-block.md`).
+- `.specify/project/` is the project's own: `add_preset` puts its `commands/*.md` before `{CORE_TEMPLATE}`, and `init` appends its `templates/*.md` to the overrides. Names outside `PROJECT_FILES` are refused.
 - No path of the installing machine may end up in the project (a test greps for this).
 
 Templates are installed as finished files in `.specify/templates/overrides/`, not as preset templates, because Spec Kit's scripts need PyYAML to read a preset. In `assets/templates/`, `X-template.md` replaces the core template and `X-addendum.md` is appended to it. The files in `assets/preset/commands/` wrap Spec Kit's commands at `{CORE_TEMPLATE}`, which is why `specify-cli` is pinned to an exact version.

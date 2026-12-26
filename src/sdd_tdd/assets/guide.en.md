@@ -123,6 +123,7 @@ Test Strategy, or a line `No test (EC1): <reason>`. A spec without any ids, writ
 
 The script cannot know which edge cases the spec forgot. When you review the spec, think of: empty, one, very many; the longest and
 the strangest input; the same action twice or by two people at once; no permission; no network or a service that fails halfway.
+A case found later, in `converge` or by hand, goes into the spec too, with the next free id.
 
 ## The TDD cycle
 
@@ -225,6 +226,19 @@ Other frameworks: use `junit` if it can write a JUnit XML file, with `{report}` 
 `"vendor/bin/phpunit --log-junit {report}"`. If not, use `exit`, which only looks at the exit status. The script then cannot tell a
 failing test from a build error or a misspelled test name.
 
+## Your own rules: `.specify/project/`
+
+Do not edit the installed templates and `speckit-*` skills: an update would no longer reach them. Put what is special about your
+project into these files, all optional, then run `sdd-tdd init` again and commit:
+
+| File in `.specify/project/` | Added to |
+|---|---|
+| `commands/tasks.md`, `commands/implement.md`, `commands/converge.md` | The rules of that step, after the ones of `sdd-tdd` |
+| `templates/spec.md`, `templates/plan.md`, `templates/tasks.md` | The end of that template, such as a section every spec must fill in |
+
+Examples: how to start the test databases, where each level of test lives, what every write must respect. Rules for every kind of
+work belong in `CLAUDE.md` / `AGENTS.md`, and principles in the constitution.
+
 ## Running the whole chain from a terminal
 
 This needs `sdd-tdd` on your machine: `uv tool install git+https://github.com/tyha2404/sdd-tdd`.
@@ -247,6 +261,7 @@ export SPECKIT_INTEGRATION_CLAUDE_EXTRA_ARGS='--permission-mode acceptEdits --al
 |---|---|
 | `.specify/memory/constitution.md` | The project's: principles for every feature. Change it with `/speckit-constitution` |
 | `.specify/tdd.json` | The project's: test suites and gate |
+| `.specify/project/` | The project's: its own rules for the steps and templates |
 | `specs/NNN-name/` | The project's: spec, plan, tasks and TDD log of one feature |
 | `specs/bugs/` | The project's: red and green runs of bug fixes |
 | `scripts/tdd`, `docs/sdd-tdd.md`, the rest of `.specify/`, the `speckit-*` skills | Installed by `sdd-tdd`. Do not edit by hand |

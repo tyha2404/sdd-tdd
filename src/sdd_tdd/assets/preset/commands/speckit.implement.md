@@ -14,7 +14,8 @@ task and the task that makes it pass:
    - Playwright: `scripts/tdd red T004 @e2e tests/cart.spec.ts -g "adds an item"`
    - Go: `scripts/tdd red T004 ./internal/cart -run 'TestAddItem$'`
    - pytest: `scripts/tdd red T004 tests/test_cart.py::test_adds_item`
-   - cargo: `scripts/tdd red T004 -p cart adds_item`
+   - cargo: `scripts/tdd red T004 -p cart adds_item`. If the test is in several test files, add `--no-fail-fast`: cargo
+     stops after the first file that fails otherwise, and the others are never seen red.
 
    Read the failure: it must be about the missing behavior, not a typo in the test. Mark the test task `[X]`.
 2. **Green.** Write the least code that passes, then run `scripts/tdd green` with the same id and arguments. Mark the
@@ -26,6 +27,8 @@ task and the task that makes it pass:
   test that may fail.
 - An e2e test goes through the product's real entrance, as its user does: clicks and keys in a UI, HTTP requests to a
   running API, the command line of a CLI, the public API of a library. It checks what the user sees and what was stored.
+- A case that spec.md does not list, found while coding, in a review or by hand in the running product: propose it to the
+  user as a new edge case with the next free id (`EC7`). Then add its test task and code task, and go through red and green.
 - Write no production code for a behavior before its red run is recorded.
 - Never weaken, skip or delete a test to get to green. If the test is wrong, correct it and record red again. If the spec
   is wrong, stop and ask the user.

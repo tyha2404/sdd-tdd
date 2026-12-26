@@ -155,6 +155,53 @@ def test_a_broken_file_stops_init_before_it_starts(tmp_path, name, text):
     assert (tmp_path / name).read_text() == text
 
 
+def test_the_project_adds_its_own_rules(tmp_path):
+    git(tmp_path, "init", "-q")
+    put(tmp_path, {".specify/project/commands/implement.md": "Start the databases first.\n",
+                   ".specify/project/templates/plan.md": "## Our Layout\n",
+                   ".specify/project/templates/tasks.md": "## Our Paths\n"})
+    assert sdd(tmp_path, "init")[0] == 0
+    skill = tmp_path / ".claude/skills/speckit-implement/SKILL.md"
+    overrides = tmp_path / ".specify/templates/overrides"
+    text = skill.read_text()
+    assert text.index("scripts/tdd red") < text.index("Start the databases first.") < text.index("## User Input")
+    plan = (overrides / "plan-template.md").read_text()
+    assert plan.index("## Test Strategy") < plan.index("## Our Layout")
+    assert "## Our Paths" in (overrides / "tasks-template.md").read_text()
+    git(tmp_path, "add", "-A")
+    git(tmp_path, "commit", "-qm", "a")
+
+    # Editing a rule and running init again is all it takes, also before a commit.
+    put(tmp_path, {".specify/project/commands/implement.md": "Use the staging server.\n",
+                   ".specify/project/templates/plan.md": "## New Layout\n"})
+    code, said = sdd(tmp_path, "init")
+    assert code == 0 and "Kept your own version" not in said, said
+    assert "Use the staging server." in skill.read_text() and "Start the databases" not in skill.read_text()
+    assert "## New Layout" in (overrides / "plan-template.md").read_text()
+    assert (tmp_path / ".specify/project/templates/plan.md").read_text() == "## New Layout\n"
+
+
+@pytest.mark.parametrize("name", ["commands/specfy.md", "commands/plan.md", "templates/plan-template.md", "implement.md"])
+def test_a_project_rule_that_would_be_ignored_is_refused(tmp_path, name):
+    put(tmp_path, {f".specify/project/{name}": "x\n"})
+    code, said = sdd(tmp_path, "init")
+    assert code == 1 and name in said and "commands/implement.md" in said, said
+    assert not (tmp_path / "scripts/tdd").exists()
+
+
+def test_local_state_of_the_workflow_stays_out_of_git(tmp_path):
+    git(tmp_path, "init", "-q")
+    ignore = tmp_path / ".specify/.gitignore"
+    assert sdd(tmp_path, "init")[0] == 0
+    ignore.write_text(ignore.read_text() + "mine/\n")
+    assert sdd(tmp_path, "init")[0] == 0
+    put(tmp_path, {".specify/workflows/runs/1/state.json": "{}", ".specify/x.lock": "", ".specify/mine/a": ""})
+    listed = subprocess.run(["git", "status", "--short", "-uall"], cwd=tmp_path, capture_output=True, text=True).stdout
+    assert "workflow.yml" in listed
+    assert "runs/" not in listed and ".lock" not in listed and "mine/" not in listed
+    assert ignore.read_text().count("workflows/runs/") == 1
+
+
 def test_the_spec_template_gives_scenarios_and_edge_cases_an_id(tmp_path):
     assert sdd(tmp_path, "init")[0] == 0
     spec = (tmp_path / ".specify/templates/overrides/spec-template.md").read_text()

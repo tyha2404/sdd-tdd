@@ -4,8 +4,10 @@ import argparse
 import hashlib
 import json
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 from datetime import date
 from importlib.metadata import version
 from importlib.resources import files
@@ -15,6 +17,10 @@ from .detect import detect
 
 ID = "sdd-tdd"
 HOOK = "scripts/tdd hook"
+# Rules of the project itself, which init adds to ours: they survive every update.
+PROJECT = ".specify/project"
+PROJECT_FILES = [f"commands/{name}.md" for name in ("tasks", "implement", "converge")] + [
+    f"templates/{name}.md" for name in ("spec", "plan", "tasks", "checklist", "constitution")]
 START, END = "<!-- sdd-tdd:start -->", "<!-- sdd-tdd:end -->"
 
 
@@ -59,6 +65,15 @@ def require_shape(root: Path, name: str, *objects: str, lists: tuple[str, ...] =
     for key in lists:
         if not isinstance(data.get(key, []), list):
             raise Stop(f'"{key}" in {name} must be a list: fix it, then run sdd-tdd init again')
+
+
+def keep_ignoring(path: Path, before: str) -> None:
+    """Spec Kit writes its .gitignore again: put back what the project added, and leave out the state of workflow runs."""
+    now = path.read_text(encoding="utf-8") if path.exists() else ""
+    wanted = [*before.splitlines(), "workflows/runs/", "*.lock"]
+    missing = [line for line in dict.fromkeys(wanted) if line.strip() and line not in now.splitlines()]
+    if missing:
+        path.write_text(f"{now.rstrip()}\n\n" + "\n".join(missing) + "\n", encoding="utf-8")
 
 
 def number_scenarios(spec: str) -> str:
@@ -119,7 +134,7 @@ def changed_files(root: Path) -> list[str]:
     done = subprocess.run(
         ["git", "diff", "--name-only", "--relative", "--", ".specify", ".claude/skills", ".agents/skills"],
         cwd=root, capture_output=True, text=True)
-    ours = (".specify/memory/", ".specify/tdd.json", ".specify/sdd-tdd.json", ".specify/templates/overrides/")
+    ours = (".specify/memory/", ".specify/tdd.json", ".specify/sdd-tdd.json", ".specify/templates/overrides/", f"{PROJECT}/")
     return [name for name in done.stdout.splitlines() if not name.startswith(ours)] if done.returncode == 0 else []
 
 
@@ -137,6 +152,28 @@ def write_block(path: Path, block: str) -> None:
     else:
         text = f"{text.rstrip()}\n\n{block}" if text.strip() else block
     path.write_text(text, encoding="utf-8")
+
+
+def project_rules(root: Path) -> dict[str, str]:
+    """The project's own additions, by name, such as commands/implement.md."""
+    folder = root / PROJECT
+    names = sorted(path.relative_to(folder).as_posix() for path in folder.rglob("*.md"))
+    unknown = [name for name in names if name not in PROJECT_FILES]
+    if unknown:
+        raise Stop(f"{PROJECT}/{unknown[0]} would not be used. Files that are: {', '.join(PROJECT_FILES)}")
+    return {name: (folder / name).read_text(encoding="utf-8").strip() for name in names}
+
+
+def add_preset(root: Path, preset: Path, rules: dict[str, str]) -> None:
+    """Install our commands, each with the project's rules after ours and before Spec Kit's own text."""
+    with tempfile.TemporaryDirectory(prefix="sdd-tdd-") as folder:
+        copy = Path(folder) / ID
+        shutil.copytree(preset, copy)
+        for path in (copy / "commands").glob("speckit.*.md"):
+            if rule := rules.get(f"commands/{path.name.removeprefix('speckit.')}"):
+                body = path.read_text(encoding="utf-8")
+                path.write_text(body.replace("{CORE_TEMPLATE}", f"{rule}\n\n{{CORE_TEMPLATE}}"), encoding="utf-8")
+        specify(root, "preset", "add", "--dev", str(copy), "--priority", "5")
 
 
 def set_hook(path: Path, wanted: bool) -> None:
@@ -181,14 +218,17 @@ def init(root: Path, integration: str | None, lang: str | None, force: bool, hoo
     if hooks is not None:
         require_shape(root, ".claude/settings.json", "hooks", lists=("PreToolUse",))
     require_shape(root, ".specify/tdd.json", "suites")
+    rules = project_rules(root)
     memory = root / ".specify/memory/constitution.md"
     fresh = not memory.exists() or "[PROJECT_NAME]" in memory.read_text(encoding="utf-8")
 
+    ignore = root / ".specify/.gitignore"
+    ignored_before = ignore.read_text(encoding="utf-8") if ignore.exists() else ""
     print(f"Spec Kit ({integration}) ...", flush=True)
     specify(root, "init", "--here", "--force", "--non-interactive", "--ignore-agent-tools", "--integration", integration)
     if (root / f".specify/presets/{ID}").exists():
         specify(root, "preset", "remove", ID)
-    specify(root, "preset", "add", "--dev", str(assets / "preset"), "--priority", "5")
+    add_preset(root, Path(str(assets / "preset")), rules)
     if (root / f".specify/workflows/{ID}").exists():
         specify(root, "workflow", "remove", ID)
     specify(root, "workflow", "add", str(assets / "workflow"), "--dev")
@@ -200,6 +240,7 @@ def init(root: Path, integration: str | None, lang: str | None, force: bool, hoo
         registry.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
     (root / ".specify/.workflow-install.lock").unlink(missing_ok=True)
+    keep_ignoring(ignore, ignored_before)
 
     installer = Installer(root, force)
     installer.write("scripts/tdd", text("tdd"), executable=True)
@@ -217,6 +258,8 @@ def init(root: Path, integration: str | None, lang: str | None, force: bool, hoo
             body = text(f"templates/{core.name}")
         elif addendum.is_file():
             body = f"{body.rstrip()}\n\n{addendum.read_text(encoding='utf-8')}"
+        if rule := rules.get(f"templates/{core.name.removesuffix('-template.md')}.md"):
+            body = f"{body.rstrip()}\n\n{rule}\n"
         installer.write(f".specify/templates/overrides/{core.name}", body)
     installer.save()
 

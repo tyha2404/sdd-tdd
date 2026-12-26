@@ -122,6 +122,7 @@ Test Strategy, hoặc một dòng `No test (EC1): <lý do>`. Spec không có mã
 
 Script không biết spec còn sót edge case nào. Khi duyệt spec, hãy nghĩ tới: rỗng, một, rất nhiều; dữ liệu dài nhất và lạ nhất;
 cùng một thao tác làm hai lần hoặc hai người làm cùng lúc; không có quyền; mất mạng hoặc dịch vụ hỏng giữa chừng.
+Ca tìm ra muộn, ở bước `converge` hay khi xem tay, cũng được thêm vào spec với mã trống tiếp theo.
 
 ## Vòng TDD
 
@@ -222,6 +223,19 @@ Framework khác: dùng `junit` nếu nó ghi được file JUnit XML, đặt `{r
 `"vendor/bin/phpunit --log-junit {report}"`. Không được thì dùng `exit`, chỉ dựa vào mã thoát. Khi đó script không phân biệt
 được test thất bại với lỗi biên dịch hay gõ sai tên test.
 
+## Luật riêng của dự án: `.specify/project/`
+
+Đừng sửa các template và skill `speckit-*` đã cài: sửa rồi thì bản cập nhật không tới được chúng nữa. Hãy ghi những gì riêng của dự án
+vào các file sau, file nào cũng tuỳ chọn, rồi chạy lại `sdd-tdd init` và commit:
+
+| File trong `.specify/project/` | Được thêm vào |
+|---|---|
+| `commands/tasks.md`, `commands/implement.md`, `commands/converge.md` | Luật của bước đó, sau phần của `sdd-tdd` |
+| `templates/spec.md`, `templates/plan.md`, `templates/tasks.md` | Cuối template đó, ví dụ một mục mà spec nào cũng phải điền |
+
+Ví dụ: cách bật database để test, mỗi cấp test nằm ở đâu, mọi thao tác ghi phải tuân theo điều gì. Luật cho mọi loại việc thì để
+trong `CLAUDE.md` / `AGENTS.md`, còn nguyên tắc thì để trong constitution.
+
 ## Chạy cả chuỗi từ terminal
 
 Cần cài `sdd-tdd` trên máy: `uv tool install git+https://github.com/tyha2404/sdd-tdd`.
@@ -244,6 +258,7 @@ export SPECKIT_INTEGRATION_CLAUDE_EXTRA_ARGS='--permission-mode acceptEdits --al
 |---|---|
 | `.specify/memory/constitution.md` | Dự án: nguyên tắc mọi tính năng phải theo. Sửa bằng `/speckit-constitution` |
 | `.specify/tdd.json` | Dự án: suite test và gate |
+| `.specify/project/` | Dự án: luật riêng cho các bước và template |
 | `specs/NNN-ten/` | Dự án: đặc tả, kế hoạch, task và nhật ký TDD của một tính năng |
 | `specs/bugs/` | Dự án: các lần chạy đỏ và xanh khi sửa lỗi |
 | `scripts/tdd`, `docs/sdd-tdd.md`, phần còn lại của `.specify/`, skill `speckit-*` | `sdd-tdd` cài. Đừng sửa tay |

@@ -63,6 +63,7 @@ It guards against skipped steps, not against bad faith: it cannot tell whether a
 |---|---|
 | `.specify/`, the agent's `speckit-*` skills | Spec Kit with a test-first preset and a workflow with review gates |
 | `.specify/tdd.json` | Your test suites and linters; yours to edit |
+| `.specify/project/` | Optional, written by you: your own rules for the steps and templates |
 | `scripts/tdd`, `docs/sdd-tdd.md` | The script and the guide |
 | `CLAUDE.md` / `AGENTS.md` | One marked section is added |
 | `.claude/settings.json` | Only with `--hooks`: one hook is added |
