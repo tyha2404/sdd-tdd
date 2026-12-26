@@ -1,0 +1,252 @@
+"""sdd-tdd: set up spec-driven and test-driven development in a project."""
+
+import argparse
+import hashlib
+import json
+import re
+import subprocess
+import sys
+from datetime import date
+from importlib.metadata import version
+from importlib.resources import files
+from pathlib import Path
+
+from .detect import detect
+
+ID = "sdd-tdd"
+HOOK = "scripts/tdd hook"
+START, END = "<!-- sdd-tdd:start -->", "<!-- sdd-tdd:end -->"
+
+
+class Stop(Exception):
+    pass
+
+
+def specify_command() -> list[str]:
+    """The Spec Kit that came with this package, not another one on PATH."""
+    return [sys.executable, "-c", "import sys; from specify_cli import main; sys.argv[0] = 'specify'; sys.exit(main())"]
+
+
+def specify(root: Path, *args: str) -> None:
+    done = subprocess.run([*specify_command(), *args], cwd=root, capture_output=True, text=True, stdin=subprocess.DEVNULL)
+    if done.returncode:
+        raise Stop(f"specify {' '.join(args)} failed:\n{done.stdout}{done.stderr}")
+
+
+def load(path: Path) -> dict:
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def digest(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+class Installer:
+    """Writes files, and leaves alone those that were changed in the project."""
+
+    def __init__(self, root: Path, force: bool):
+        self.root, self.force = root, force
+        self.state = root / ".specify/sdd-tdd.json"
+        self.known = load(self.state).get("files", {})
+        self.lang = load(self.state).get("lang", "en")
+        self.files: dict[str, str] = {}
+        self.kept: list[str] = []
+
+    def write(self, name: str, text: str, executable: bool = False) -> None:
+        path, data = self.root / name, text.encode()
+        if path.exists() and not self.force:
+            current = path.read_bytes()
+            if current != data and digest(current) != self.known.get(name):
+                self.kept.append(name)
+                if name in self.known:
+                    self.files[name] = self.known[name]
+                return
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
+        if executable:
+            path.chmod(0o755)
+        self.files[name] = digest(data)
+
+    def save(self) -> None:
+        state = {"version": version("sdd-tdd"), "lang": self.lang, "files": self.files}
+        self.state.write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
+
+
+def changed_files(root: Path) -> list[str]:
+    """Files Spec Kit would overwrite that have changes git does not hold yet."""
+    done = subprocess.run(
+        ["git", "diff", "--name-only", "--relative", "--", ".specify", ".claude/skills", ".agents/skills"],
+        cwd=root, capture_output=True, text=True)
+    ours = (".specify/memory/", ".specify/tdd.json", ".specify/sdd-tdd.json", ".specify/templates/overrides/")
+    return [name for name in done.stdout.splitlines() if not name.startswith(ours)] if done.returncode == 0 else []
+
+
+def ignored_files(root: Path, names: list[str]) -> list[str]:
+    done = subprocess.run(["git", "check-ignore", "--", *names], cwd=root, capture_output=True, text=True)
+    return done.stdout.splitlines()
+
+
+def write_block(path: Path, block: str) -> None:
+    """Put the workflow section into an agent file, replacing an earlier one."""
+    block = f"{START}\n{block.strip()}\n{END}\n"
+    text = path.read_text(encoding="utf-8") if path.exists() else ""
+    if START in text and END in text:
+        text = re.sub(re.escape(START) + r".*?" + re.escape(END) + r"\n?", lambda _: block, text, count=1, flags=re.S)
+    else:
+        text = f"{text.rstrip()}\n\n{block}" if text.strip() else block
+    path.write_text(text, encoding="utf-8")
+
+
+def set_hook(path: Path, wanted: bool) -> None:
+    """Add our reminder to the project's Claude Code settings, or take it out, and leave the rest alone."""
+    settings = load(path)
+    hooks = settings.get("hooks", {})
+    entries = [entry for entry in hooks.get("PreToolUse", []) if HOOK not in json.dumps(entry)]
+    if wanted:
+        command = {"type": "command", "command": f'"$CLAUDE_PROJECT_DIR"/{HOOK}'}
+        entries.append({"matcher": "Edit|Write", "hooks": [command]})
+    if entries:
+        settings["hooks"] = {**hooks, "PreToolUse": entries}
+    elif "PreToolUse" in hooks:
+        del hooks["PreToolUse"]
+        if not hooks:
+            del settings["hooks"]
+    if settings != load(path):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(settings, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+def init(root: Path, integration: str | None, lang: str | None, force: bool, hooks: bool | None = None) -> None:
+    if not root.is_dir():
+        raise Stop(f"{root} is not a folder")
+    if root == Path.home():
+        raise Stop("this is your home folder: go to a project first")
+    dirty = changed_files(root)
+    if dirty and not force:
+        raise Stop("these files have uncommitted changes that would be overwritten. "
+                   "Commit them, or pass --force:\n  " + "\n  ".join(dirty))
+    others = [p.name for p in (root / ".specify/presets").glob("*-tdd") if p.name != ID]
+    if others:
+        raise Stop(f"the preset {others[0]} is installed and does the same job. "
+                   f"Remove it first: sdd-tdd specify preset remove {others[0]}")
+
+    assets = files("sdd_tdd") / "assets"
+    text = lambda name: (assets / name).read_text(encoding="utf-8")
+    integration = integration or load(root / ".specify/integration.json").get("integration") or "claude"
+    settings = root / ".claude/settings.json"
+    if hooks and integration != "claude":
+        raise Stop("--hooks works with Claude Code only")
+    if hooks is not None and settings.exists() and not load(settings) and settings.read_text(encoding="utf-8").strip() != "{}":
+        raise Stop(".claude/settings.json is not valid JSON: fix it first")
+    memory = root / ".specify/memory/constitution.md"
+    fresh = not memory.exists() or "[PROJECT_NAME]" in memory.read_text(encoding="utf-8")
+
+    print(f"Spec Kit ({integration}) ...", flush=True)
+    specify(root, "init", "--here", "--force", "--non-interactive", "--ignore-agent-tools", "--integration", integration)
+    if (root / f".specify/presets/{ID}").exists():
+        specify(root, "preset", "remove", ID)
+    specify(root, "preset", "add", "--dev", str(assets / "preset"), "--priority", "5")
+    if (root / f".specify/workflows/{ID}").exists():
+        specify(root, "workflow", "remove", ID)
+    specify(root, "workflow", "add", str(assets / "workflow"), "--dev")
+    # Spec Kit notes the folder it copied from, which only exists on this machine.
+    registry = root / ".specify/workflows/workflow-registry.json"
+    data = load(registry)
+    if ID in data.get("workflows", {}):
+        data["workflows"][ID]["source"] = ID
+        registry.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+
+    (root / ".specify/.workflow-install.lock").unlink(missing_ok=True)
+
+    installer = Installer(root, force)
+    installer.write("scripts/tdd", text("tdd"), executable=True)
+    installer.lang = lang or installer.lang
+    installer.write("docs/sdd-tdd.md", text(f"guide.{installer.lang}.md"))
+    # Finished overrides rather than preset templates: Spec Kit's scripts need
+    # PyYAML to read a preset, which a plain python3 lacks. Every core template
+    # gets one, since a missing override falls back to the presets.
+    for core in sorted((root / ".specify/templates").glob("*-template.md")):
+        body = core.read_text(encoding="utf-8")
+        addendum = assets / "templates" / core.name.replace("-template", "-addendum")
+        if (assets / "templates" / core.name).is_file():
+            body = text(f"templates/{core.name}")
+        elif addendum.is_file():
+            body = f"{body.rstrip()}\n\n{addendum.read_text(encoding='utf-8')}"
+        installer.write(f".specify/templates/overrides/{core.name}", body)
+    installer.save()
+
+    if fresh:
+        body = text("constitution.md").replace("{project}", root.name).replace("{date}", date.today().isoformat())
+        memory.write_text(body, encoding="utf-8")
+    agent_files = [root / name for name in ("CLAUDE.md", "AGENTS.md") if (root / name).exists()]
+    main_file = root / ("CLAUDE.md" if integration == "claude" else "AGENTS.md")
+    for path in {path.resolve() for path in [*agent_files, main_file]}:  # one may link to the other
+        write_block(path, text("agents-block.md"))
+
+    if hooks is not None:
+        set_hook(settings, hooks)
+
+    config_path = root / ".specify/tdd.json"
+    config = load(config_path)
+    if config_path.exists() and not config:
+        raise Stop(".specify/tdd.json is not valid JSON: fix it, then run sdd-tdd init again")
+    if not config.get("suites"):  # a project gets its first suites later than its first init
+        found = detect(root)
+        config = {**config, "suites": found["suites"], "gate": config.get("gate") or found["gate"]}
+        config_path.write_text(json.dumps(config, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+    print(f"Installed in {root}\n")
+    if config["suites"]:
+        print("Test suites (.specify/tdd.json):")
+        for name, suite in config["suites"].items():
+            print(f"  @{name}: {suite['command']}  [{suite.get('dir', '.')}]")
+        print("Gate also runs:" if config.get("gate") else "No linter found for the gate.")
+        for entry in config.get("gate", []):
+            entry = {"run": entry} if isinstance(entry, str) else entry
+            print(f"  {entry['run']}  [{entry.get('dir', '.')}]")
+    else:
+        print("No test framework found. Add one, then run `sdd-tdd init` again; or let the first feature add it.")
+    if installer.kept:
+        print("\nKept your own version of (--force replaces it):")
+        for name in installer.kept:
+            print(f"  {name}")
+    skills = ".claude/skills/speckit-implement/SKILL.md"
+    names = ["scripts/tdd", "docs/sdd-tdd.md", ".specify/tdd.json", main_file.name, *([".claude/settings.json"] if hooks else [])]
+    ignored = ignored_files(root, [*names, *([skills] if (root / skills).exists() else [])])
+    if ignored:
+        print("\nWarning: .gitignore leaves these out, so nobody else gets them from the repository:")
+        for name in ignored:
+            print(f"  {name}")
+    if not fresh:
+        print("\nKept your constitution. The test-first rules apply through the commands; add them there too if you like.")
+    print("\nNext: check .specify/tdd.json, commit, then start with /speckit-specify <feature>. Guide: docs/sdd-tdd.md")
+
+
+def main() -> int:
+    if sys.argv[1:2] == ["specify"]:
+        return subprocess.run([*specify_command(), *sys.argv[2:]]).returncode
+    parser = argparse.ArgumentParser(prog="sdd-tdd", description=__doc__)
+    parser.add_argument("--version", action="version", version=version("sdd-tdd"))
+    commands = parser.add_subparsers(dest="command", required=True)
+    setup = commands.add_parser("init", help="install into a project, or update it; safe to run again")
+    setup.add_argument("path", nargs="?", default=".", help="project folder (default: this one)")
+    setup.add_argument("--integration", help="coding agent, such as claude or codex (default: the project's, else claude)")
+    setup.add_argument("--lang", choices=["en", "vi"], help="language of docs/sdd-tdd.md (default: the project's, else en)")
+    setup.add_argument("--force", action="store_true", help="also replace files that were changed in the project")
+    setup.add_argument("--hooks", action=argparse.BooleanOptionalAction,
+                       help="remind Claude Code when it edits code while no test is red (default: leave as it is)")
+    commands.add_parser("specify", help="run the bundled Spec Kit CLI, such as: sdd-tdd specify workflow run sdd-tdd")
+    args = parser.parse_args()
+    try:
+        init(Path(args.path).resolve(), args.integration, args.lang, args.force, args.hooks)
+    except Stop as stop:
+        print(f"sdd-tdd: {stop}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

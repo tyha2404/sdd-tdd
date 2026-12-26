@@ -1,0 +1,81 @@
+# sdd-tdd
+
+[![CI](https://github.com/tyha2404/sdd-tdd/actions/workflows/ci.yml/badge.svg)](https://github.com/tyha2404/sdd-tdd/actions/workflows/ci.yml)
+[![PyPI](https://img.shields.io/pypi/v/sdd-tdd)](https://pypi.org/project/sdd-tdd/)
+
+[Tiếng Việt](https://github.com/tyha2404/sdd-tdd/blob/main/README.vi.md)
+
+One command that makes your coding agent write the spec first and the test first, in any project.
+
+It installs [Spec Kit](https://github.com/github/spec-kit) for the specification, and adds what Spec Kit leaves optional: every
+behavior starts with a test that was **seen to fail**. A small script runs the tests, refuses shortcuts and keeps the log.
+
+```console
+$ scripts/tdd green T001 . -run 'TestAdd$'
+tdd: T001 has no red run of `@go . -run 'TestAdd$'`: see the test fail first
+
+$ scripts/tdd red T001 . -run 'TestAdd$'
+--- FAIL: TestAdd (0.00s)
+tdd: T001 is red. Check that it fails for the expected reason, then write the least code that passes.
+```
+
+## Install
+
+You need [uv](https://docs.astral.sh/uv/) and macOS or Linux (on Windows, use WSL). Spec Kit comes with it.
+
+```sh
+cd your-project
+uvx sdd-tdd init
+```
+
+Check `.specify/tdd.json`, commit, then open Claude Code and type `/speckit-specify <feature>`. The full guide is in
+`docs/sdd-tdd.md` of your project ([read it here](https://github.com/tyha2404/sdd-tdd/blob/main/src/sdd_tdd/assets/guide.en.md)).
+
+Your teammates and CI do not need this package: everything is in your repository, and `scripts/tdd` only needs Python 3.9+.
+
+## How it works
+
+1. **Spec, plan, tasks**: your agent writes them, and you review each one. The plan has a table that gives every acceptance scenario
+   a test, at unit, integration or e2e level.
+2. **Red, green, refactor**: `scripts/tdd red` accepts only a test that runs and fails. A build error, a skipped test, a name that
+   matches nothing or a test that already passes is refused. `scripts/tdd green` accepts only the same test, passing.
+3. **Gate**: `scripts/tdd gate` checks the log, then runs your linters and every test suite. In CI: `scripts/tdd gate --no-feature`.
+
+A bug fix needs no spec, only its red and green run: `scripts/tdd red BUG-12 <test>`. With `uvx sdd-tdd init --hooks`, Claude Code is
+also reminded when it edits code while no test is red.
+
+It guards against skipped steps, not against bad faith: it cannot tell whether a test fails for the right reason, so read the failures.
+
+## What it supports
+
+- **Test frameworks**, detected for you: Vitest, Jest, Playwright, `node --test`, Go, cargo and pytest, also several in one repository.
+  Others work through a JUnit XML report or their exit status; see the guide.
+- **Coding agents**: Claude Code by default. Others that Spec Kit supports: `uvx sdd-tdd init --integration codex`
+  (list: `uvx sdd-tdd specify integration list`). Claude Code and Codex are covered by tests.
+- **Guide language**: English, or Vietnamese with `--lang vi`.
+
+## What it changes in your project
+
+| Path | |
+|---|---|
+| `.specify/`, the agent's `speckit-*` skills | Spec Kit with a test-first preset and a workflow with review gates |
+| `.specify/tdd.json` | Your test suites and linters; yours to edit |
+| `scripts/tdd`, `docs/sdd-tdd.md` | The script and the guide |
+| `CLAUDE.md` / `AGENTS.md` | One marked section is added |
+| `.claude/settings.json` | Only with `--hooks`: one hook is added |
+
+**Update**: `uvx sdd-tdd@latest init`. Your constitution, `tdd.json` and files of ours that you edited are kept. If Spec Kit files have
+uncommitted changes, the command stops; `--force` overwrites them.
+
+**Remove**: run `uvx sdd-tdd init --no-hooks` if you added the hook, then delete the paths above (not your whole `CLAUDE.md`,
+`AGENTS.md` or `settings.json`) and the section between the `sdd-tdd` markers. Your `specs/` folder is plain Markdown.
+
+`scripts/tdd` runs the commands in `.specify/tdd.json`. As with npm scripts, review that file before running it in a repository you do
+not trust.
+
+## Contributing
+
+See [CONTRIBUTING.md](https://github.com/tyha2404/sdd-tdd/blob/main/CONTRIBUTING.md).
+
+Licensed under [Apache-2.0](https://github.com/tyha2404/sdd-tdd/blob/main/LICENSE). An independent project, not affiliated with GitHub;
+parts are adapted from Spec Kit (MIT, see [NOTICE](https://github.com/tyha2404/sdd-tdd/blob/main/NOTICE)).
