@@ -114,13 +114,22 @@ Công cụ khác Claude Code có thể gọi các lệnh này theo cú pháp ri�
 Mỗi tính năng cần cả ba cấp, và mỗi user story có ít nhất một e2e test. Muốn bỏ một cấp, ghi lý do thành một dòng riêng trong
 `plan.md` để bạn duyệt: `No integration tests: <lý do>`, hoặc cho một story: `No e2e tests (US2): <lý do>`.
 
+### Kịch bản và edge case
+
+Trong `spec.md`, mỗi kịch bản nghiệm thu có một mã (`US1/AC1`), mỗi edge case cũng vậy (`EC1`). `scripts/tdd check` báo lỗi khi còn
+mã chưa nằm trong task `Test (…):` hay `Characterize:` nào. Muốn bỏ qua thì ghi trong `plan.md` để bạn duyệt: cấp `manual` trong bảng
+Test Strategy, hoặc một dòng `No test (EC1): <lý do>`. Spec không có mã nào, viết trước bản 1.0.2, không bị kiểm tra điều này.
+
+Script không biết spec còn sót edge case nào. Khi duyệt spec, hãy nghĩ tới: rỗng, một, rất nhiều; dữ liệu dài nhất và lạ nhất;
+cùng một thao tác làm hai lần hoặc hai người làm cùng lúc; không có quyền; mất mạng hoặc dịch vụ hỏng giữa chừng.
+
 ## Vòng TDD
 
 ```sh
 scripts/tdd suites                          # các suite của dự án
 scripts/tdd red   T004 [@suite] <test>      # test mới phải thất bại
 scripts/tdd green T004 [@suite] <test>      # đúng test đó phải đạt
-scripts/tdd check                           # đủ đỏ, xanh và ba cấp test
+scripts/tdd check                           # đủ đỏ, xanh, ba cấp test và mọi kịch bản
 scripts/tdd gate                            # check + linter + mọi suite
 scripts/tdd gate --no-feature               # linter + mọi suite, cho CI và việc không có spec
 ```

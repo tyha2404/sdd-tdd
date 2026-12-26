@@ -17,7 +17,7 @@ while pairs of a smaller test and its code build the story, and turns green at t
 - **[P]**: Can run in parallel (different files, no dependencies)
 - **[Story]**: User story of the task (US1, US2, …)
 - **Test (unit):**, **Test (integration):** or **Test (e2e):** starts the description of a test task. `scripts/tdd check`
-  looks for these words. The task names the behavior (`US1/AC1`), the test and its file.
+  looks for these words. The task names the behavior by its id in spec.md (`US1/AC1`, `EC1`), the test and its file.
 - **Characterize:** starts a task that pins down behavior that exists already, before changing the code around it.
   Its test passes from the start, so it has no red run.
 
@@ -46,12 +46,14 @@ while pairs of a smaller test and its code build the story, and turns green at t
 
 **Independent Test**: [How to verify it on its own]
 
-- [ ] T004 [US1] Test (e2e): US1 [main path, as the user does it], `test name` in [test file] (stays red until T009)
+- [ ] T004 [US1] Test (e2e): US1 [main path, as the user does it], `test name` in [test file] (stays red until T011)
 - [ ] T005 [US1] Test (unit): US1/AC1 [rule], `test name` in [test file]
 - [ ] T006 [US1] Implement [logic] in [file] (makes T005 pass)
 - [ ] T007 [US1] Test (integration): US1/AC2 [behavior with the real service], `test name` in [test file]
 - [ ] T008 [US1] Implement [query, client or handler] in [file] (makes T007 pass)
-- [ ] T009 [US1] Connect the story in [screen, route or command file] (makes T004 pass)
+- [ ] T009 [US1] Test (unit): EC1 [edge case], `test name` in [test file]
+- [ ] T010 [US1] Handle [edge case] in [file] (makes T009 pass)
+- [ ] T011 [US1] Connect the story in [screen, route or command file] (makes T004 pass)
 
 **Checkpoint**: The e2e test of User Story 1 is green, and so are all its other tests.
 

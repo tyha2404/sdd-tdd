@@ -142,6 +142,26 @@ def test_hooks_are_optional_and_leave_other_settings_alone(tmp_path):
     assert settings.read_text() == "{"
 
 
+@pytest.mark.parametrize("name, text", [
+    (".claude/settings.json", "{"), (".claude/settings.json", "[1]"), (".claude/settings.json", '{"hooks": null}'),
+    (".claude/settings.json", '{"hooks": {"PreToolUse": {}}}'),
+    (".specify/tdd.json", "{"), (".specify/tdd.json", "[1]"), (".specify/tdd.json", '{"suites": [1]}'),
+])
+def test_a_broken_file_stops_init_before_it_starts(tmp_path, name, text):
+    put(tmp_path, {name: text})
+    code, said = sdd(tmp_path, "init", "--hooks")
+    assert code == 1 and name in said and "Traceback" not in said, said
+    assert [path for path in tmp_path.rglob("*") if path.is_file()] == [tmp_path / name]
+    assert (tmp_path / name).read_text() == text
+
+
+def test_the_spec_template_gives_scenarios_and_edge_cases_an_id(tmp_path):
+    assert sdd(tmp_path, "init")[0] == 0
+    spec = (tmp_path / ".specify/templates/overrides/spec-template.md").read_text()
+    assert re.findall(r"^\d\. \*\*(\S+)\*\* \*\*Given\*\*", spec, re.M) == ["US1/AC1", "US1/AC2", "US2/AC1", "US3/AC1"]
+    assert re.findall(r"^- \*\*(EC\d+)\*\* ", spec, re.M) == ["EC1", "EC2"]
+
+
 def test_hooks_need_claude_code(tmp_path):
     code, said = sdd(tmp_path, "init", "--integration", "codex", "--hooks")
     assert code == 1 and "Claude Code" in said

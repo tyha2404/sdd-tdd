@@ -23,9 +23,12 @@
     No unit tests: [reason]
     No integration tests: [reason]
     No e2e tests: [reason]           (or for one story: No e2e tests (US2): [reason])
+  The same for a scenario or edge case that gets no test and no manual check:
+    No test (EC1): [reason]
 -->
 
 | Behavior | Level | Suite | Test file | Needs |
 |---|---|---|---|---|
 | US1 main path | e2e | [@suite] | [path] | [running server, database, … or –] |
 | US1/AC1 | [unit / integration / e2e / manual] | [@suite] | [path] | [… or –] |
+| EC1 [edge case] | [unit / integration / e2e / manual] | [@suite] | [path] | [… or –] |

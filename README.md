@@ -39,7 +39,7 @@ Your teammates and CI do not need this package: everything is in your repository
 ## How it works
 
 1. **Spec, plan, tasks**: your agent writes them, and you review each one. The plan has a table that gives every acceptance scenario
-   a test, at unit, integration or e2e level.
+   a test, at unit, integration or e2e level. Scenarios and edge cases have ids, and the gate fails while one has no test.
 2. **Red, green, refactor**: `scripts/tdd red` accepts only a test that runs and fails. A build error, a skipped test, a name that
    matches nothing or a test that already passes is refused. `scripts/tdd green` accepts only the same test, passing.
 3. **Gate**: `scripts/tdd gate` checks the log, then runs your linters and every test suite. In CI: `scripts/tdd gate --no-feature`.

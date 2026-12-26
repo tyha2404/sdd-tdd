@@ -54,6 +54,48 @@ def test_check(feature, tasks, log, plan, complaint):
     assert complaint is None or complaint in p.said
 
 
+SPEC = """### User Story 1 - Cart
+1. **US1/AC1** **Given** a cart, **When** I pay, **Then** I get a receipt
+### Edge Cases
+<!-- - **EC9** a sample -->
+- **EC1** What happens when the cart is empty?
+- **EC10**: What happens when the card is refused?
+## Requirements
+- **FR-001** no scenario
+"""
+COVERED = ALL.replace("a in x", "US1/AC1 a in x").replace("b in y", "EC1 b in y").replace("c in z", "US1 main path, EC10 in z")
+
+
+@pytest.mark.parametrize("spec, tasks, plan, complaint", [
+    (SPEC, COVERED, "", None),
+    (SPEC, COVERED.replace("EC1 ", ""), "", "EC1 has no test"),
+    (SPEC, COVERED.replace("US1/AC1", ""), "", "US1/AC1 has no test"),
+    (SPEC, COVERED.replace("EC1 ", "") + "- [X] T020 Implement EC1\n", "", "EC1 has no test"),
+    (SPEC, COVERED.replace("EC1 ", "") + "- [X] T020 [P] Characterize: EC1 in x\n", "", None),
+    (SPEC, COVERED.replace("EC1 ", ""), "| EC1 empty cart | manual | - |\n", None),
+    (SPEC, COVERED.replace("EC1 ", ""), "| EC10 refused | manual | - |\n", "EC1 has no test"),
+    (SPEC, COVERED.replace("EC1 ", ""), "| EC1 empty cart | unit | manual.py |\n", "EC1 has no test"),
+    (SPEC, COVERED.replace("EC1 ", ""), "No test (EC1): the shop closes the cart\n", None),
+    (SPEC, COVERED.replace("EC1 ", ""), "No test (EC1): [reason]\n", "EC1 has no test"),
+    (SPEC.replace("**EC1** ", ""), COVERED, "", "without an id: What happens when the cart is empty?"),
+    (SPEC.replace("**US1/AC1** ", ""), COVERED, "", "without an id: **Given** a cart"),
+    (SPEC.replace("**EC10**", "**EC1**"), COVERED, "", "EC1 is used twice"),
+    ("### Edge Cases\n- What happens when the cart is empty?\n", ALL, "", None),  # written before there were ids
+])
+def test_every_scenario_and_edge_case_has_a_test(feature, spec, tasks, plan, complaint):
+    p = feature(tasks, plan=plan)
+    (p.feature / "spec.md").write_text(spec)
+    assert p.tdd("check") == (complaint is None), p.said
+    assert complaint is None or complaint in p.said
+
+
+@pytest.mark.parametrize("config", ["[1]", '{"suites": [1]}', '{"suites": null}', '{"suites": {"a": 1}}'])
+def test_a_config_of_the_wrong_shape_is_explained(project, config):
+    project.write(".specify/tdd.json", config)
+    assert not project.tdd("suites")
+    assert ".specify/tdd.json" in project.said
+
+
 def test_gate_runs_setup_linters_and_suites(feature):
     p = feature(ALL)
     p.write("test_a.py", "import os\n\ndef test_f():\n    assert os.environ['DB_URL'] == 'a b'\n")

@@ -43,6 +43,7 @@ Templates are installed as finished files in `.specify/templates/overrides/`, no
 
 - `- [ ] T004 [US1] Test (unit|integration|e2e): …` in `tasks.md`
 - `No e2e tests: <reason>` and `No e2e tests (US1): <reason>` (the first form also for unit and integration) in `plan.md`
+- `1. **US1/AC1** **Given** …` and `- **EC1** …` in `spec.md` (`number_scenarios` in `cli.py` puts the ids into Spec Kit's template), and `No test (EC1): <reason>` in `plan.md`
 - the row format of `tdd.md` (`record` writes it, `read_log` reads it)
 
 ## Rules of this repository

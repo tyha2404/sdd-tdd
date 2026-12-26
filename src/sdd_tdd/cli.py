@@ -35,9 +35,48 @@ def specify(root: Path, *args: str) -> None:
 
 def load(path: Path) -> dict:
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
+        data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
+    return data if isinstance(data, dict) else {}
+
+
+def require_shape(root: Path, name: str, *objects: str, lists: tuple[str, ...] = ()) -> None:
+    """Stop before anything is installed if a file of the project cannot be read as we need it."""
+    path = root / name
+    if not path.exists():
+        return
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except ValueError as error:
+        raise Stop(f"{name} is not valid JSON ({error}): fix it, then run sdd-tdd init again") from None
+    if not isinstance(data, dict):
+        raise Stop(f"{name} must hold a JSON object: fix it, then run sdd-tdd init again")
+    for key in objects:
+        data = data.get(key, {})
+        if not isinstance(data, dict):
+            raise Stop(f'"{key}" in {name} must be a JSON object: fix it, then run sdd-tdd init again')
+    for key in lists:
+        if not isinstance(data.get(key, []), list):
+            raise Stop(f'"{key}" in {name} must be a list: fix it, then run sdd-tdd init again')
+
+
+def number_scenarios(spec: str) -> str:
+    """Give the samples of the spec template ids, which scripts/tdd check looks for in the tasks."""
+    story = scenario = edge_case = 0
+    in_edge_cases, lines = False, []
+    for line in spec.splitlines():
+        if heading := re.match(r"#{1,3} (?:User Story (\d+))?", line):
+            story, scenario = int(heading[1] or 0), 0
+            in_edge_cases = line.startswith("### Edge Cases")
+        elif story and re.match(r"\d+\. \*\*Given\*\*", line):
+            scenario += 1
+            line = line.replace("**Given**", f"**US{story}/AC{scenario}** **Given**", 1)
+        elif in_edge_cases and line.startswith("- "):
+            edge_case += 1
+            line = f"- **EC{edge_case}** {line[2:]}"
+        lines.append(line)
+    return "\n".join(lines) + "\n"
 
 
 def digest(data: bytes) -> str:
@@ -139,8 +178,9 @@ def init(root: Path, integration: str | None, lang: str | None, force: bool, hoo
     settings = root / ".claude/settings.json"
     if hooks and integration != "claude":
         raise Stop("--hooks works with Claude Code only")
-    if hooks is not None and settings.exists() and not load(settings) and settings.read_text(encoding="utf-8").strip() != "{}":
-        raise Stop(".claude/settings.json is not valid JSON: fix it first")
+    if hooks is not None:
+        require_shape(root, ".claude/settings.json", "hooks", lists=("PreToolUse",))
+    require_shape(root, ".specify/tdd.json", "suites")
     memory = root / ".specify/memory/constitution.md"
     fresh = not memory.exists() or "[PROJECT_NAME]" in memory.read_text(encoding="utf-8")
 
@@ -170,6 +210,8 @@ def init(root: Path, integration: str | None, lang: str | None, force: bool, hoo
     # gets one, since a missing override falls back to the presets.
     for core in sorted((root / ".specify/templates").glob("*-template.md")):
         body = core.read_text(encoding="utf-8")
+        if core.name == "spec-template.md":
+            body = number_scenarios(body)
         addendum = assets / "templates" / core.name.replace("-template", "-addendum")
         if (assets / "templates" / core.name).is_file():
             body = text(f"templates/{core.name}")
@@ -191,8 +233,6 @@ def init(root: Path, integration: str | None, lang: str | None, force: bool, hoo
 
     config_path = root / ".specify/tdd.json"
     config = load(config_path)
-    if config_path.exists() and not config:
-        raise Stop(".specify/tdd.json is not valid JSON: fix it, then run sdd-tdd init again")
     if not config.get("suites"):  # a project gets its first suites later than its first init
         found = detect(root)
         config = {**config, "suites": found["suites"], "gate": config.get("gate") or found["gate"]}

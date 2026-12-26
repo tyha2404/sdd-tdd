@@ -115,13 +115,22 @@ Coding agents other than Claude Code may have their own syntax for these command
 A feature needs all three, and every user story has at least one e2e test. To leave a level out, write the reason on a line of its
 own in `plan.md`, for you to review: `No integration tests: <reason>`, or for one story: `No e2e tests (US2): <reason>`.
 
+### Scenarios and edge cases
+
+In `spec.md` every acceptance scenario has an id (`US1/AC1`), and so has every edge case (`EC1`). `scripts/tdd check` fails while one
+of them is in no `Test (…):` or `Characterize:` task. The ways out are for you to review in `plan.md`: `manual` as its level in the
+Test Strategy, or a line `No test (EC1): <reason>`. A spec without any ids, written before version 1.0.2, is not checked for this.
+
+The script cannot know which edge cases the spec forgot. When you review the spec, think of: empty, one, very many; the longest and
+the strangest input; the same action twice or by two people at once; no permission; no network or a service that fails halfway.
+
 ## The TDD cycle
 
 ```sh
 scripts/tdd suites                          # the test suites of this project
 scripts/tdd red   T004 [@suite] <test>      # the new test must fail
 scripts/tdd green T004 [@suite] <test>      # the same test must pass
-scripts/tdd check                           # red, green and the three levels are all there
+scripts/tdd check                           # red, green, the three levels and every scenario
 scripts/tdd gate                            # check + linters + every suite
 scripts/tdd gate --no-feature               # linters + every suite, for CI and work without a spec
 ```

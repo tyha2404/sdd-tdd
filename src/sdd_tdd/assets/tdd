@@ -3,7 +3,7 @@
 
   scripts/tdd red   T010 [@suite] <test arguments>   the new test must fail
   scripts/tdd green T010 [@suite] <test arguments>   the same test must pass
-  scripts/tdd check                                  every test task and level is there
+  scripts/tdd check                                  every test task, level and scenario is there
   scripts/tdd gate [--no-feature]                    check + linters + every suite
   scripts/tdd suites                                 list the suites of this project
 
@@ -50,7 +50,10 @@ def load_config():
         config = json.loads(CONFIG.read_text(encoding="utf-8"))
     except ValueError as error:
         raise Stop(f".specify/tdd.json is not valid JSON: {error}")
-    for name, suite in config.get("suites", {}).items():
+    suites = config.get("suites", {}) if isinstance(config, dict) else None
+    if not isinstance(suites, dict) or not all(isinstance(suite, dict) for suite in suites.values()):
+        raise Stop('.specify/tdd.json must look like {"suites": {"unit": {"runner": ..., "command": ...}}}: see docs/sdd-tdd.md')
+    for name, suite in suites.items():
         if suite.get("runner") not in RUNNERS:
             raise Stop(f"suite {name}: runner must be one of {', '.join(sorted(RUNNERS))}")
         if not suite.get("command"):
@@ -79,7 +82,7 @@ def feature_dir():
     if not value:
         try:
             value = json.loads((ROOT / ".specify/feature.json").read_text(encoding="utf-8")).get("feature_directory")
-        except (OSError, ValueError):
+        except (OSError, ValueError, AttributeError):
             pass
     if not value or not (ROOT / value).is_dir():
         raise Stop("no active feature: start one with /speckit-specify. "
@@ -401,6 +404,31 @@ def cycle(step, args):
 # --- check and gate ----------------------------------------------------------
 
 
+def scenario_problems(spec, tasks, plan):
+    """Acceptance scenarios (US1/AC1) and edge cases (EC1) of spec.md that no test task names.
+
+    A spec from before there were ids has none, and is left alone.
+    """
+    spec = re.sub(r"<!--.*?-->", "", spec, flags=re.S)
+    ids = re.findall(r"^(?:[-*]|\d+\.) \*\*(US\d+/AC\d+|EC\d+)\b", spec, re.M)
+    if not ids:
+        return []
+    edge_cases = re.search(r"^### Edge Cases.*?(?=^#{1,3} |\Z)", spec, re.M | re.S)
+    unnamed = re.findall(r"^(?:[-*]|\d+\.) (\*\*Given\b.*)", spec, re.M)
+    unnamed += re.findall(r"^[-*] (?!\*\*EC\d)(.*)", edge_cases[0] if edge_cases else "", re.M)
+    problems = [f"spec.md has a scenario without an id: {text[:60]}" for text in unnamed]
+    problems += [f"{name} is used twice in spec.md" for name in sorted(set(ids)) if ids.count(name) > 1]
+    covered = "\n".join(re.findall(
+        r"^- \[[ xX]\] T\d+ (?:\[[^\]]*\] )*(?:Test(?: \([^)]*\))?|Characterize): (.*)", tasks, re.M))
+    for name in dict.fromkeys(ids):
+        manual = re.search(rf"^\|[^|]*\b{name}\b[^|]*\|\s*manual\s*\|", plan, re.M)
+        reason = re.search(rf"^No test \({name}\):[ \t]*[^\[\s]", plan, re.M)
+        if not (manual or reason or re.search(rf"\b{name}\b", covered)):
+            problems.append(f'{name} has no test. Name it in a test task, mark it "manual" in the Test Strategy, '
+                            f'or write "No test ({name}): <reason>" in plan.md')
+    return problems
+
+
 def check():
     folder = feature_dir()
     if not (folder / "tasks.md").is_file():
@@ -426,6 +454,8 @@ def check():
         if cycle_problem(task, rows):
             problems.append(cycle_problem(task, rows))
 
+    if (folder / "spec.md").is_file():
+        problems += scenario_problems((folder / "spec.md").read_text(encoding="utf-8"), tasks, plan)
     for level in ("unit", "integration"):
         if level not in found and not excused(f"{level} tests"):
             problems.append(f'no {level} test. Add one, or write "No {level} tests: <reason>" in plan.md')

@@ -9,7 +9,8 @@ below call tests optional or say "if requested", tests are requested.
 
 - Take the behaviors from the **Test Strategy** of plan.md. If plan.md has none, stop and ask for the plan step again.
 - A test task starts with its level: `Test (unit):`, `Test (integration):` or `Test (e2e):`. It covers one behavior, and
-  names it (`US1/AC2`), the test and its file.
+  names it by its id in spec.md (`US1/AC2`, `EC1`), the test and its file. Every id of spec.md is in a test task, each written
+  out in full, unless plan.md marks it "manual" or has a `No test (EC1): <reason>` line. `scripts/tdd check` looks for them.
 - Start each story with its e2e test for the main path. Then write each smaller behavior as a pair: its unit or
   integration test, then the task that makes it pass. End with the task that connects the story and turns the e2e test
   green. This replaces the order "all tests, then models, then services" below.
