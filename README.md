@@ -1,7 +1,7 @@
 # sdd-tdd
 
 [![CI](https://github.com/tyha2404/sdd-tdd/actions/workflows/ci.yml/badge.svg)](https://github.com/tyha2404/sdd-tdd/actions/workflows/ci.yml)
-[![PyPI](https://img.shields.io/pypi/v/sdd-tdd)](https://pypi.org/project/sdd-tdd/)
+[![Release](https://img.shields.io/github/v/release/tyha2404/sdd-tdd)](https://github.com/tyha2404/sdd-tdd/releases)
 
 [Tiếng Việt](https://github.com/tyha2404/sdd-tdd/blob/main/README.vi.md)
 
@@ -24,9 +24,12 @@ tdd: T001 is red. Check that it fails for the expected reason, then write the le
 You need [uv](https://docs.astral.sh/uv/) and macOS or Linux (on Windows, use WSL). Spec Kit comes with it.
 
 ```sh
+uv tool install git+https://github.com/tyha2404/sdd-tdd
 cd your-project
-uvx sdd-tdd init
+sdd-tdd init
 ```
+
+If `sdd-tdd` is not found, run `uv tool update-shell` and open a new terminal. For a fixed version, add its tag: `…/sdd-tdd@v1.0.1`.
 
 Check `.specify/tdd.json`, commit, then open Claude Code and type `/speckit-specify <feature>`. The full guide is in
 `docs/sdd-tdd.md` of your project ([read it here](https://github.com/tyha2404/sdd-tdd/blob/main/src/sdd_tdd/assets/guide.en.md)).
@@ -41,7 +44,7 @@ Your teammates and CI do not need this package: everything is in your repository
    matches nothing or a test that already passes is refused. `scripts/tdd green` accepts only the same test, passing.
 3. **Gate**: `scripts/tdd gate` checks the log, then runs your linters and every test suite. In CI: `scripts/tdd gate --no-feature`.
 
-A bug fix needs no spec, only its red and green run: `scripts/tdd red BUG-12 <test>`. With `uvx sdd-tdd init --hooks`, Claude Code is
+A bug fix needs no spec, only its red and green run: `scripts/tdd red BUG-12 <test>`. With `sdd-tdd init --hooks`, Claude Code is
 also reminded when it edits code while no test is red.
 
 It guards against skipped steps, not against bad faith: it cannot tell whether a test fails for the right reason, so read the failures.
@@ -50,8 +53,8 @@ It guards against skipped steps, not against bad faith: it cannot tell whether a
 
 - **Test frameworks**, detected for you: Vitest, Jest, Playwright, `node --test`, Go, cargo and pytest, also several in one repository.
   Others work through a JUnit XML report or their exit status; see the guide.
-- **Coding agents**: Claude Code by default. Others that Spec Kit supports: `uvx sdd-tdd init --integration codex`
-  (list: `uvx sdd-tdd specify integration list`). Claude Code and Codex are covered by tests.
+- **Coding agents**: Claude Code by default. Others that Spec Kit supports: `sdd-tdd init --integration codex`
+  (list: `sdd-tdd specify integration list`). Claude Code and Codex are covered by tests.
 - **Guide language**: English, or Vietnamese with `--lang vi`.
 
 ## What it changes in your project
@@ -64,10 +67,10 @@ It guards against skipped steps, not against bad faith: it cannot tell whether a
 | `CLAUDE.md` / `AGENTS.md` | One marked section is added |
 | `.claude/settings.json` | Only with `--hooks`: one hook is added |
 
-**Update**: `uvx sdd-tdd@latest init`. Your constitution, `tdd.json` and files of ours that you edited are kept. If Spec Kit files have
+**Update**: `uv tool upgrade sdd-tdd`, then `sdd-tdd init` in the project. Your constitution, `tdd.json` and files of ours that you edited are kept. If Spec Kit files have
 uncommitted changes, the command stops; `--force` overwrites them.
 
-**Remove**: run `uvx sdd-tdd init --no-hooks` if you added the hook, then delete the paths above (not your whole `CLAUDE.md`,
+**Remove**: run `sdd-tdd init --no-hooks` if you added the hook, then delete the paths above (not your whole `CLAUDE.md`,
 `AGENTS.md` or `settings.json`) and the section between the `sdd-tdd` markers. Your `specs/` folder is plain Markdown.
 
 `scripts/tdd` runs the commands in `.specify/tdd.json`. As with npm scripts, review that file before running it in a repository you do

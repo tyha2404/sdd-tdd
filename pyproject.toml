@@ -1,6 +1,6 @@
 [project]
 name = "sdd-tdd"
-version = "1.0.0"
+version = "1.0.1"
 description = "One command that sets up spec-driven and test-driven development (Spec Kit + red/green log) in any project"
 readme = "README.md"
 license = "Apache-2.0"

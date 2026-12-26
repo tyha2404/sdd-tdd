@@ -180,7 +180,7 @@ To check the test log of one feature too, name its folder: `SPECIFY_FEATURE_DIRE
 
 ## Reminder for Claude Code
 
-The agent is told to work test-first, but nothing stops it from writing code first. `uvx sdd-tdd init --hooks` adds a hook to
+The agent is told to work test-first, but nothing stops it from writing code first. `sdd-tdd init --hooks` adds a hook to
 `.claude/settings.json` that reminds it when it edits code while no test is red, once per cycle. It never blocks an edit, because
 stubs and refactoring are fine without a red test. `--no-hooks` takes it out again.
 
@@ -218,7 +218,7 @@ failing test from a build error or a misspelled test name.
 
 ## Running the whole chain from a terminal
 
-This needs `sdd-tdd` on your machine: `uv tool install sdd-tdd`.
+This needs `sdd-tdd` on your machine: `uv tool install git+https://github.com/tyha2404/sdd-tdd`.
 
 ```sh
 sdd-tdd specify workflow run sdd-tdd -i spec="Feature description"
@@ -242,4 +242,4 @@ export SPECKIT_INTEGRATION_CLAUDE_EXTRA_ARGS='--permission-mode acceptEdits --al
 | `specs/bugs/` | The project's: red and green runs of bug fixes |
 | `scripts/tdd`, `docs/sdd-tdd.md`, the rest of `.specify/`, the `speckit-*` skills | Installed by `sdd-tdd`. Do not edit by hand |
 
-To update, run `uvx sdd-tdd@latest init` in the project.
+To update, run `uv tool upgrade sdd-tdd`, then `sdd-tdd init` in the project.

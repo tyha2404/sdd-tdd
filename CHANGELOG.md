@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.1 - 2026-12-26
+
+Released on GitHub instead of PyPI: install with `uv tool install git+https://github.com/tyha2404/sdd-tdd`. The guides say so too.
+
 ## 1.0.0 - 2026-12-26
 
 First release: `sdd-tdd init`, `scripts/tdd` for Vitest, Jest, Playwright, `node --test`, Go, cargo, pytest and JUnit reports, on top of

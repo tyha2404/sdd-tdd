@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-`sdd-tdd` is a PyPI package whose one command, `uvx sdd-tdd init`, installs Spec Kit plus a test-first layer into someone else's project.
+`sdd-tdd` is a Python package, installed from GitHub with `uv tool install` (it is not on PyPI), whose one command, `sdd-tdd init`, installs Spec Kit plus a test-first layer into someone else's project.
 
 ## Commands
 
@@ -51,4 +51,4 @@ Templates are installed as finished files in `.specify/templates/overrides/`, no
 - Change `guide.en.md` and `guide.vi.md` together; a test compares their headings, code blocks and table rows.
 - **New test framework**: a `run_…` function and `RUNNERS` entry in `assets/tdd`, detection in `detect.py`, a test with `walk()` in `tests/test_runners.py`, a row in both guides. The runner must tell four things apart: passed, failed, no test matched, could not run at all.
 - **Upgrading Spec Kit**: change the pin in `pyproject.toml`, run `uv lock` and all tests, and read the diff of a project after `init`.
-- **Releasing**: set the version in `pyproject.toml`, describe it in `CHANGELOG.md`, push a matching tag (`v1.0.0`). `release.yml` tests, checks that the tag matches, and publishes to PyPI.
+- **Releasing**: set the version in `pyproject.toml`, describe it in `CHANGELOG.md`, push a matching tag (`v1.0.0`). `release.yml` tests, checks that the tag matches, and creates a GitHub release with the built files. Users install from `main`, so keep it releasable.

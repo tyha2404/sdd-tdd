@@ -10,8 +10,9 @@ ký) vào bất kỳ dự án nào bằng một lệnh.
 Cần [uv](https://docs.astral.sh/uv/) và macOS hoặc Linux. Spec Kit đi kèm sẵn, không phải cài riêng.
 
 ```sh
+uv tool install git+https://github.com/tyha2404/sdd-tdd
 cd du-an-cua-ban
-uvx sdd-tdd init --lang vi       # bỏ --lang vi để có hướng dẫn tiếng Anh
+sdd-tdd init --lang vi       # bỏ --lang vi để có hướng dẫn tiếng Anh
 ```
 
 Sau đó xem lại `.specify/tdd.json`, commit, mở Claude Code và gõ `/speckit-specify <tính năng>`. Hướng dẫn đầy đủ nằm ở
@@ -29,9 +30,9 @@ Sau đó xem lại `.specify/tdd.json`, commit, mở Claude Code và gõ `/speck
 
 Sửa lỗi không cần spec, chỉ cần `scripts/tdd red BUG-12 <test>` rồi `green`. Trong CI, chạy `scripts/tdd gate --no-feature`.
 
-Chạy lại `init` để cập nhật. Constitution, `tdd.json` và file bạn đã sửa được giữ nguyên. File của Spec Kit có thay đổi chưa commit thì
+Cập nhật: `uv tool upgrade sdd-tdd`, rồi chạy lại `sdd-tdd init` trong dự án. Constitution, `tdd.json` và file bạn đã sửa được giữ nguyên. File của Spec Kit có thay đổi chưa commit thì
 lệnh dừng lại; `--force` để ghi đè.
 
-Agent khác: `uvx sdd-tdd init --integration codex` (danh sách: `uvx sdd-tdd specify integration list`). Trên Windows hãy dùng WSL.
+Agent khác: `sdd-tdd init --integration codex` (danh sách: `sdd-tdd specify integration list`). Trên Windows hãy dùng WSL.
 
 Muốn đóng góp, xem [CONTRIBUTING.md](CONTRIBUTING.md). Giấy phép: [Apache-2.0](LICENSE).

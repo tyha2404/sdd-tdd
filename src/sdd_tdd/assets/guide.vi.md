@@ -177,7 +177,7 @@ Muốn kiểm tra cả nhật ký test của một tính năng, chỉ rõ thư m
 
 ## Nhắc nhở cho Claude Code
 
-Agent được dặn viết test trước, nhưng không có gì ngăn nó viết code trước. `uvx sdd-tdd init --hooks` thêm một hook vào
+Agent được dặn viết test trước, nhưng không có gì ngăn nó viết code trước. `sdd-tdd init --hooks` thêm một hook vào
 `.claude/settings.json` để nhắc khi nó sửa code mà không có test nào đang đỏ, mỗi vòng một lần. Hook không bao giờ chặn việc sửa,
 vì viết hàm rỗng và refactor không cần test đỏ. `--no-hooks` để gỡ ra.
 
@@ -215,7 +215,7 @@ Framework khác: dùng `junit` nếu nó ghi được file JUnit XML, đặt `{r
 
 ## Chạy cả chuỗi từ terminal
 
-Cần cài `sdd-tdd` trên máy: `uv tool install sdd-tdd`.
+Cần cài `sdd-tdd` trên máy: `uv tool install git+https://github.com/tyha2404/sdd-tdd`.
 
 ```sh
 sdd-tdd specify workflow run sdd-tdd -i spec="Mô tả tính năng"
@@ -239,4 +239,4 @@ export SPECKIT_INTEGRATION_CLAUDE_EXTRA_ARGS='--permission-mode acceptEdits --al
 | `specs/bugs/` | Dự án: các lần chạy đỏ và xanh khi sửa lỗi |
 | `scripts/tdd`, `docs/sdd-tdd.md`, phần còn lại của `.specify/`, skill `speckit-*` | `sdd-tdd` cài. Đừng sửa tay |
 
-Cập nhật: chạy `uvx sdd-tdd@latest init` trong dự án.
+Cập nhật: chạy `uv tool upgrade sdd-tdd`, rồi `sdd-tdd init` trong dự án.
