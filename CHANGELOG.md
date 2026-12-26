@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.1.0 - unreleased
+## 1.1.0 - 2026-12-27
 
 - `.specify/project/` holds a project's own rules for the steps and templates. `init` adds them to the installed ones, so they survive
   updates.
