@@ -147,6 +147,50 @@ def test_stopping_it_puts_the_code_back(repo, how):
     assert (repo.root / "a.py").read_text() == OLD + AGE
 
 
+# Runs mutate and stops it at one exact moment, which a signal from outside hits only now and then.
+STOP_AT = """
+import os, runpy, signal, sys, threading
+moment, whole = sys.argv.pop(1), open("a.py").read()
+def trace(frame, event, arg):
+    now = open("a.py").read()
+    name, broken = frame.f_code.co_name, now != whole
+    if {"half written": now == "", "put back": broken and name == "restore",
+        "tests started": broken and name == "stream" and "process" in frame.f_locals,
+        "timer started": broken and name == "stream" and threading.active_count() > 1}[moment]:
+        sys.settrace(None)
+        print("stopped", flush=True)
+        os.kill(os.getpid(), signal.SIGTERM)
+    return trace
+sys.argv = ["scripts/tdd", "mutate"]
+sys.settrace(trace)
+runpy.run_path("scripts/tdd", run_name="__main__")
+"""
+
+
+@pytest.mark.parametrize("moment", ["half written", "put back"])
+def test_no_moment_to_stop_it_harms_the_code(repo, moment):
+    repo.write("a.py", OLD + AGE)
+    repo.write("test_a.py", STRONG)
+    done = subprocess.run([sys.executable, "-c", STOP_AT, moment], cwd=repo.root, capture_output=True, text=True, timeout=60)
+    assert (repo.root / "a.py").read_text() == OLD + AGE, done.stdout + done.stderr
+    assert "Traceback" not in done.stderr, done.stderr
+    assert ("stopped" in done.stdout) == (moment == "put back"), "the code must never be half written"
+    assert not [f.name for f in (repo.root / ".specify").iterdir() if "mutant" in f.name]
+
+
+@pytest.mark.parametrize("moment", ["tests started", "timer started"])
+def test_stopping_it_stops_the_tests_too(repo, moment):
+    repo.write("a.py", OLD + AGE)
+    repo.write("test_a.py", "import time\ntime.sleep(2)\nopen('runs', 'a').write('x')\n")
+    # Prints nothing, since a runner that does would die by itself, of the closed pipe.
+    repo.config({"own": {"runner": "exit", "command": f"{sys.executable} test_a.py"}})
+    done = subprocess.run([sys.executable, "-c", STOP_AT, moment], cwd=repo.root, capture_output=True, text=True, timeout=20)
+    assert "stopped" in done.stdout and "Traceback" not in done.stderr, done.stdout + done.stderr
+    assert (repo.root / "a.py").read_text() == OLD + AGE
+    time.sleep(5)
+    assert (repo.root / "runs").read_text() == "x", "only the run before the first change may finish"
+
+
 def test_the_next_run_puts_the_code_back_after_a_crash(repo):
     p = repo
     running = start_slow_mutant(p)

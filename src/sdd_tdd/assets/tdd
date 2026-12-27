@@ -132,6 +132,15 @@ class Trial:
     """Set while mutate tries a change: the tests run silently, and not for ever."""
     seconds = None
     timed_out = False
+    starting = stopped = False
+
+
+def interrupt(signum, frame):
+    """Stop mutate, but not while it starts the tests: nobody would stop those."""
+    if Trial.starting:
+        Trial.stopped = True
+    else:
+        raise KeyboardInterrupt
 
 
 def stream(command, cwd, env, show=lambda line: line):
@@ -141,6 +150,7 @@ def stream(command, cwd, env, show=lambda line: line):
         program = str(cwd / command[0])
     if program is None:
         raise Stop(f"{command[0]} is not installed. Install the project's dependencies first.")
+    Trial.starting = bool(Trial.seconds)
     process = subprocess.Popen(
         [program] + command[1:], cwd=str(cwd), env=env, stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace",
@@ -165,8 +175,12 @@ def stream(command, cwd, env, show=lambda line: line):
         kill()
 
     timer = threading.Timer(Trial.seconds, give_up)
+    timer.daemon = True
     timer.start()
     try:
+        Trial.starting = False
+        if Trial.stopped:
+            raise KeyboardInterrupt
         for line in process.stdout:
             lines.append(line)
             show(line)
@@ -708,6 +722,19 @@ def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
+def replace(path, data):
+    """Write a file in one step: whoever stops us, it is never empty or half written."""
+    path = path.resolve()  # a link stays a link
+    new = ROOT / ".specify/mutant-new"
+    try:
+        new.write_bytes(data)
+        if path.exists():
+            shutil.copymode(path, new)
+        os.replace(new, path)
+    finally:
+        new.unlink(missing_ok=True)
+
+
 def restore():
     """Put back the file that an interrupted mutate left broken."""
     if not BACKUP.is_file():
@@ -726,7 +753,7 @@ def restore():
     path, original = ROOT / left["file"], ORIGINAL.read_bytes()
     now = path.read_bytes() if path.is_file() else b""
     if digest(now) == left["mutant"]:
-        path.write_bytes(original)  # with a new time stamp, so that build tools see it
+        replace(path, original)  # with a new time stamp, so that build tools see it
         if left["pid"] != os.getpid():
             print(f"tdd: put {left['file']} back: an earlier mutate was interrupted")
     elif now != original:
@@ -744,10 +771,10 @@ def try_mutant(config, suite, args, env, name, number, new):
     lines[number - 1] = new
     mutant = "\n".join(lines).encode("utf-8")
     ORIGINAL.write_bytes(original)
-    BACKUP.write_text(json.dumps({"pid": os.getpid(), "file": name, "mutant": digest(mutant)}), encoding="utf-8")
+    replace(BACKUP, json.dumps({"pid": os.getpid(), "file": name, "mutant": digest(mutant)}).encode("utf-8"))
     Trial.timed_out = False
     try:
-        path.write_bytes(mutant)
+        replace(path, mutant)
         result = run_suite(config, suite, args, env)
         return "caught" if Trial.timed_out or result.status or result.failed else "survived"
     except Stop:
@@ -796,7 +823,9 @@ def mutate(args):
     print("tdd: the tests as they are", flush=True)
     counts = {"caught": 0, "survived": 0, "invalid": 0}
     survivors = []
-    signal.signal(signal.SIGTERM, signal.default_int_handler)  # so that the code is put back
+    for how in (signal.SIGINT, signal.SIGTERM):
+        if signal.getsignal(how) != signal.SIG_IGN:
+            signal.signal(how, interrupt)  # so that the code is put back
     with tempfile.TemporaryDirectory(prefix="tdd-") as cache:
         # Python would take a change of the same size within the same second for the old code.
         env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1", PYTHONPYCACHEPREFIX=cache)
@@ -807,7 +836,11 @@ def mutate(args):
         Trial.seconds = config.get("mutate_timeout") or max(60, 5 * (time.monotonic() - start))
         print(f"tdd: trying {len(chosen)} of {len(found)} small changes to the code, one at a time", flush=True)
         for name, number, old, new in chosen:
-            outcome = try_mutant(config, suite, rest, env, name, number, new)
+            try:
+                outcome = try_mutant(config, suite, rest, env, name, number, new)
+            except KeyboardInterrupt:
+                restore()  # again, since the signal may have come while it was at work
+                raise
             counts[outcome] += 1
             if outcome == "survived":
                 survivors.append(f"{name}:{number}\n    {old.strip()}\n    -> "
