@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.1 - 2026-12-27
+
+- `scripts/tdd mutate` only breaks code in a language that the suite's framework can test. With cargo and Vitest in one project,
+  `mutate @rust` also broke the TypeScript and reported every such change as unnoticed. Playwright, `junit` and `exit` still cover
+  every language.
+
 ## 1.2.0 - 2026-12-27
 
 - `scripts/tdd mutate` breaks the changed lines on purpose, one small change at a time, and reports the ones that no test notices. It
