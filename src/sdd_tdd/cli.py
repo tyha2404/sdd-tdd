@@ -17,6 +17,7 @@ from .detect import detect
 
 ID = "sdd-tdd"
 HOOK = "scripts/tdd hook"
+KEEP = "@sdd-tdd-keep@"  # stands before a path that Spec Kit must not rewrite
 # Rules of the project itself, which init adds to ours: they survive every update.
 PROJECT = ".specify/project"
 PROJECT_FILES = [f"commands/{name}.md" for name in ("tasks", "implement", "converge")] + [
@@ -164,16 +165,25 @@ def project_rules(root: Path) -> dict[str, str]:
     return {name: (folder / name).read_text(encoding="utf-8").strip() for name in names}
 
 
-def add_preset(root: Path, preset: Path, rules: dict[str, str]) -> None:
-    """Install our commands, each with the project's rules after ours and before Spec Kit's own text."""
+def add_preset(root: Path, preset: Path, rules: dict[str, str], integration: str) -> None:
+    """Install our commands, each with the project's rules after ours and before Spec Kit's own text.
+
+    Spec Kit turns scripts/, memory/ and templates/ in a command into .specify/scripts/ and so on. That is right for its
+    own text only, so ours and the project's carry a marker while it renders them.
+    """
     with tempfile.TemporaryDirectory(prefix="sdd-tdd-") as folder:
         copy = Path(folder) / ID
         shutil.copytree(preset, copy)
         for path in (copy / "commands").glob("speckit.*.md"):
+            body = path.read_text(encoding="utf-8")
             if rule := rules.get(f"commands/{path.name.removeprefix('speckit.')}"):
-                body = path.read_text(encoding="utf-8")
-                path.write_text(body.replace("{CORE_TEMPLATE}", f"{rule}\n\n{{CORE_TEMPLATE}}"), encoding="utf-8")
+                body = body.replace("{CORE_TEMPLATE}", f"{rule}\n\n{{CORE_TEMPLATE}}")
+            path.write_text(re.sub(r"\b(scripts|memory|templates)/", rf"{KEEP}\1/", body), encoding="utf-8")
         specify(root, "preset", "add", "--dev", str(copy), "--priority", "5")
+    rendered = [root / name for name in load(root / f".specify/integrations/{integration}.manifest.json").get("files", {})]
+    for path in [*rendered, *(root / f".specify/presets/{ID}").rglob("*")]:
+        if path.is_file() and KEEP.encode() in (data := path.read_bytes()):
+            path.write_bytes(data.replace(KEEP.encode(), b""))
 
 
 def set_hook(path: Path, wanted: bool) -> None:
@@ -228,7 +238,7 @@ def init(root: Path, integration: str | None, lang: str | None, force: bool, hoo
     specify(root, "init", "--here", "--force", "--non-interactive", "--ignore-agent-tools", "--integration", integration)
     if (root / f".specify/presets/{ID}").exists():
         specify(root, "preset", "remove", ID)
-    add_preset(root, Path(str(assets / "preset")), rules)
+    add_preset(root, Path(str(assets / "preset")), rules, integration)
     if (root / f".specify/workflows/{ID}").exists():
         specify(root, "workflow", "remove", ID)
     specify(root, "workflow", "add", str(assets / "workflow"), "--dev")

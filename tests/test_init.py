@@ -88,6 +88,19 @@ def test_init_then_update(tmp_path):
     assert sdd(tmp_path, "init", "--force")[0] == 0
 
 
+@pytest.mark.parametrize("agent, command", [
+    ("claude", ".claude/skills/speckit-{}/SKILL.md"), ("codex", ".agents/skills/speckit-{}/SKILL.md"),
+    ("gemini", ".gemini/commands/speckit.{}.toml")])
+def test_the_commands_name_the_script_where_it_is(tmp_path, agent, command):
+    for _ in range(2):  # an update renders the commands again
+        code, said = sdd(tmp_path, "init", "--integration", agent)
+        assert code == 0, said
+        for name in ("tasks", "implement", "converge"):
+            text = (tmp_path / command.format(name)).read_text()
+            assert "scripts/tdd" in text and ".specify/scripts/tdd" not in text, name
+            assert ".specify/scripts/bash/" in text, "Spec Kit's own scripts stay where they are"
+
+
 @pytest.mark.parametrize("agent, skills", [("codex", ".agents/skills")])
 def test_other_agents(tmp_path, agent, skills):
     code, said = sdd(tmp_path, "init", "--integration", agent)
@@ -179,6 +192,24 @@ def test_the_project_adds_its_own_rules(tmp_path):
     assert "Use the staging server." in skill.read_text() and "Start the databases" not in skill.read_text()
     assert "## New Layout" in (overrides / "plan-template.md").read_text()
     assert (tmp_path / ".specify/project/templates/plan.md").read_text() == "## New Layout\n"
+
+
+@pytest.mark.parametrize("agent, command", [
+    ("claude", ".claude/skills/speckit-implement/SKILL.md"), ("codex", ".agents/skills/speckit-implement/SKILL.md"),
+    ("gemini", ".gemini/commands/speckit.implement.toml")])
+def test_paths_in_a_project_rule_stay_as_written(tmp_path, agent, command):
+    rules = ["Run `scripts/start-db.sh` or ./scripts/new.sh first.", "Mail is in templates/mail/, notes in (memory/notes.md).",
+             "See ../../scripts/shared.sh and `.specify/scripts/bash/common.sh`."]
+    put(tmp_path, {".specify/project/commands/implement.md": "\n".join(rules) + "\n"})
+    for _ in range(2):
+        code, said = sdd(tmp_path, "init", "--integration", agent)
+        assert code == 0, said
+        text = (tmp_path / command).read_text()
+        for rule in rules:
+            assert rule in text
+        assert "`.specify/scripts/bash/check-prerequisites.sh" in text
+    left = subprocess.run(["grep", "-rl", "sdd-tdd-keep", "."], cwd=tmp_path, capture_output=True, text=True).stdout
+    assert not left, "a marker was left behind"
 
 
 @pytest.mark.parametrize("name", ["commands/specfy.md", "commands/plan.md", "templates/plan-template.md", "implement.md"])

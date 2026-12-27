@@ -6,6 +6,9 @@
   works with every suite, needs git and is not part of `gate`. The implement and converge steps use it.
 - The diagram in the guides shows bug fixes with `scripts/tdd`, the ids of scenarios and edge cases, and edge cases found late. The
   READMEs have a short one.
+- The installed tasks, implement and converge steps name `scripts/tdd` again. Spec Kit had turned it into `.specify/scripts/tdd`, which
+  does not exist. Run `sdd-tdd init` again to correct a project. The same goes for paths such as
+  `scripts/start-db.sh` in a project's own rules in `.specify/project/commands/`: they stay as written.
 
 ## 1.1.0 - 2026-12-27
 
