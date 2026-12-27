@@ -67,6 +67,9 @@ Yellow is where you review, red is a test that must fail, green is a test that m
    matches nothing or a test that already passes is refused. `scripts/tdd green` accepts only the same test, passing.
 3. **Gate**: `scripts/tdd gate` checks the log, then runs your linters and every test suite. In CI: `scripts/tdd gate --no-feature`.
 
+To see whether the tests check enough, `scripts/tdd mutate` breaks the lines you changed, one small change at a time, and reports each
+one that no test notices.
+
 A bug fix needs no spec, only its red and green run: `scripts/tdd red BUG-12 <test>`. With `sdd-tdd init --hooks`, Claude Code is
 also reminded when it edits code while no test is red.
 

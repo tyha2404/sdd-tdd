@@ -53,6 +53,9 @@ Vàng là chỗ bạn duyệt, đỏ là test phải thất bại, xanh là test
 - Thêm `scripts/tdd`, `docs/sdd-tdd.md` và một mục trong `CLAUDE.md` / `AGENTS.md`.
 - Thêm `--hooks` nếu muốn Claude Code được nhắc khi sửa code mà không có test nào đang đỏ (`--no-hooks` để gỡ).
 
+Muốn biết test có kiểm tra đủ không, `scripts/tdd mutate` cố ý làm hỏng từng chỗ nhỏ trên các dòng bạn vừa sửa và báo lại chỗ nào
+không test nào nhận ra.
+
 Sửa lỗi không cần spec, chỉ cần `scripts/tdd red BUG-12 <test>` rồi `green`. Trong CI, chạy `scripts/tdd gate --no-feature`.
 
 Cập nhật: `uv tool upgrade sdd-tdd`, rồi chạy lại `sdd-tdd init` trong dự án. Constitution, `tdd.json` và file bạn đã sửa được giữ nguyên. File của Spec Kit có thay đổi chưa commit thì

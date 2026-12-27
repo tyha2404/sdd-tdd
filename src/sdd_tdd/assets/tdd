@@ -5,6 +5,7 @@
   scripts/tdd green T010 [@suite] <test arguments>   the same test must pass
   scripts/tdd check                                  every test task, level and scenario is there
   scripts/tdd gate [--no-feature]                    check + linters + every suite
+  scripts/tdd mutate [--since main] [@suite]         break the changed lines: does a test notice?
   scripts/tdd suites                                 list the suites of this project
 
 red and green add the arguments to the suite's command, run it, and note the
@@ -12,6 +13,8 @@ result in specs/<feature>/tdd.md. T010 is the id of the test task in tasks.md.
 For a bug fix, use an id such as BUG-12 or PAY-42 instead: it needs no feature,
 and is noted in specs/bugs/<id>.md. gate --no-feature leaves out check, for CI
 and for work without a spec; it still wants every bug fix red, then green.
+mutate takes the lines that are not committed, or all since a branch, and tries
+30 changes at most (--max 100 for more). It puts the code back after each one.
 @suite may be left out when the project has one suite. Suites and gate commands
 are in .specify/tdd.json.
 
@@ -23,9 +26,12 @@ import os
 import re
 import shlex
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 from pathlib import Path
@@ -122,6 +128,12 @@ class Result:
         self.output = ""
 
 
+class Trial:
+    """Set while mutate tries a change: the tests run silently, and not for ever."""
+    seconds = None
+    timed_out = False
+
+
 def stream(command, cwd, env, show=lambda line: line):
     """Run a command, print its output as it comes, and return (status, output)."""
     program = shutil.which(command[0], path=env["PATH"])
@@ -132,13 +144,38 @@ def stream(command, cwd, env, show=lambda line: line):
     process = subprocess.Popen(
         [program] + command[1:], cwd=str(cwd), env=env, stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace",
+        start_new_session=bool(Trial.seconds),
     )
     lines = []
-    for line in process.stdout:
-        lines.append(line)
-        sys.stdout.write(show(line))
-        sys.stdout.flush()
-    return process.wait(), "".join(lines)
+    if not Trial.seconds:
+        for line in process.stdout:
+            lines.append(line)
+            sys.stdout.write(show(line))
+            sys.stdout.flush()
+        return process.wait(), "".join(lines)
+
+    def kill():
+        try:
+            os.killpg(process.pid, signal.SIGKILL)  # with the processes that the test runner started
+        except OSError:
+            pass
+
+    def give_up():
+        Trial.timed_out = True
+        kill()
+
+    timer = threading.Timer(Trial.seconds, give_up)
+    timer.start()
+    try:
+        for line in process.stdout:
+            lines.append(line)
+            show(line)
+        return process.wait(), "".join(lines)
+    except BaseException:
+        kill()
+        raise
+    finally:
+        timer.cancel()
 
 
 def run_cargo(suite, command, args, cwd, env, report, result):
@@ -558,11 +595,233 @@ def hook():
         "Stubs for that test, refactoring with the tests green, and pure styling need none. See docs/sdd-tdd.md.")}}))
 
 
+# --- mutate: would a test notice? ---------------------------------------------
+
+SWAPS = {
+    "<": "<=", "<=": "<", ">": ">=", ">=": ">", "==": "!=", "!=": "==", "===": "!==", "!==": "===",
+    "&&": "||", "||": "&&", "and": "or", "or": "and", "is": "is not", "is not": "is", "+": "-", "-": "+", "*": "/", "/": "*",
+}
+WORDS = {"true": "false", "false": "true", "True": "False", "False": "True"}
+# Only between spaces, as formatters write them: this leaves out generics, tags and pointers.
+OPERATOR = re.compile(r"(?<= )(is not|[<>=!]==?|&&|\|\||[<>+*/-]|and|or|is)(?= )")
+WORD = re.compile(r"(?<![\w.])(true|false|True|False)(?!\w)")
+CALL = re.compile(r"^\s*(?:await )?([A-Za-z_][\w.:]*)\(.*\)(;?)[\s\0]*$")
+LOGGING = re.compile(r"(^|\W|_)(print\w*|console|log\w*|debug|trace|fmt)(\W|_|$)", re.I)
+HASH = (".py", ".rb", ".ex", ".exs")
+BARE_IF = (".go", ".rs", ".swift")
+BACKUP, ORIGINAL = ROOT / ".specify/mutant.json", ROOT / ".specify/mutant-original"
+
+
+def blank(code, suffix):
+    """The code with its strings and comments blanked out, every character in its place."""
+    string = r'"(?:\\.|[^"\\\n])*"'
+    # In Rust a single quote also starts a lifetime.
+    string += r"|'(?:\\[^\n]{1,9}?|[^'\\\n])'" if suffix == ".rs" else r"|'(?:\\.|[^'\\\n])*'"
+    if suffix in HASH:
+        pattern = r'"""[\s\S]*?"""' + r"|'{3}[\s\S]*?'{3}|" + string + r"|#[^\n]*"
+    else:
+        pattern = string + r"|`(?:\\.|[^`\\])*`|//[^\n]*|/\*[\s\S]*?\*/"
+    return re.sub(pattern, lambda match: re.sub(r"[^\n]", "\0", match[0]), code)
+
+
+def negations(line, code, suffix):
+    """The line with its `if` reversed."""
+    if suffix == ".py":
+        found = re.match(r"\s*(?:el)?if (.+):[\s\0]*$", code)
+        if found:
+            yield f"{line[:found.start(1)]}not ({line[found.start(1):found.end(1)]}){line[found.end(1):]}"
+    elif suffix in BARE_IF:
+        found = re.match(r"\s*(?:\} else )?if ((?!let )[^;]+?) \{[\s\0]*$", code)
+        if found:
+            yield f"{line[:found.start(1)]}!({line[found.start(1):found.end(1)]}){line[found.end(1):]}"
+    else:
+        found = re.search(r"\bif \(", code)
+        depth = 1
+        for end in range(found.end() if found else len(code), len(code)):
+            depth += {"(": 1, ")": -1}.get(code[end], 0)
+            if not depth:
+                yield f"{line[:found.end()]}!({line[found.end():end]}){line[end:]}"
+                return
+
+
+def mutants(name, text, changed):
+    """(line number, new line) for each small change to the changed lines."""
+    suffix = Path(name).suffix
+    lines, codes = text.split("\n"), blank(text, suffix).split("\n")
+    for number, (line, code) in enumerate(zip(lines, codes), 1):
+        if suffix == ".rs" and code.strip().startswith("#[cfg(test)]"):
+            return  # unit tests, at the end of the file by convention
+        if number not in changed:
+            continue
+        for pattern, swaps in ((OPERATOR, SWAPS), (WORD, WORDS)):
+            for found in pattern.finditer(code):
+                yield number, line[:found.start()] + swaps[found[0]] + line[found.end():]
+        for negated in negations(line, code, suffix):
+            yield number, negated
+        call = CALL.match(code)
+        if call and (call[2] or suffix in HASH + (".go",)) and not LOGGING.search(call[1]):
+            yield number, line[:len(line) - len(line.lstrip())] + ("pass" if suffix == ".py" else "")
+
+
+def git(*args):
+    try:
+        done = subprocess.run(["git", "-c", "core.quotepath=off", *args], cwd=str(ROOT), capture_output=True,
+                              encoding="utf-8", errors="replace")
+    except OSError:
+        raise Stop("mutate needs git, to know which lines changed")
+    if done.returncode:
+        raise Stop(f"git {args[0]} failed: {done.stderr.strip()}")
+    return done.stdout
+
+
+def changed_lines(since):
+    """{file: line numbers} of the code, not the tests, that differs from the last commit or from where a branch began."""
+    base = git("merge-base", since, "HEAD").strip() if since else "HEAD"
+    changed, name = {}, None
+    diff = git("diff", "-U0", "--no-color", "--no-ext-diff", "--relative", "--diff-filter=d", "--src-prefix=a/",
+               "--dst-prefix=b/", base, "--")
+    in_header = False
+    for line in diff.split("\n"):
+        hunk = re.match(r"@@ -\S+ \+(\d+)(?:,(\d+))? @@", line)
+        if line.startswith("diff --git "):
+            in_header, name = True, None
+        elif in_header and line.startswith("+++ b/"):
+            name = line[6:].rstrip("\t")
+        elif hunk and name:
+            in_header = False
+            start, count = int(hunk[1]), int(hunk[2] or 1)
+            changed.setdefault(name, set()).update(range(start, start + count))
+    for name in git("ls-files", "--others", "--exclude-standard", "-z").split("\0"):
+        if CODE.search(name):
+            changed[name] = range(1, 10 ** 9)
+    return {name: lines for name, lines in sorted(changed.items())
+            if CODE.search(name) and not TEST.search(name) and not (ROOT / name).is_symlink()}
+
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def restore():
+    """Put back the file that an interrupted mutate left broken."""
+    if not BACKUP.is_file():
+        return
+    left = json.loads(BACKUP.read_text(encoding="utf-8"))
+    if left["pid"] != os.getpid():
+        try:
+            os.kill(left["pid"], 0)
+            running = True
+        except ProcessLookupError:
+            running = False
+        except OSError:
+            running = True
+        if running:
+            raise Stop(f"scripts/tdd mutate is running (process {left['pid']}) and changes the code: wait for it")
+    path, original = ROOT / left["file"], ORIGINAL.read_bytes()
+    now = path.read_bytes() if path.is_file() else b""
+    if digest(now) == left["mutant"]:
+        path.write_bytes(original)  # with a new time stamp, so that build tools see it
+        if left["pid"] != os.getpid():
+            print(f"tdd: put {left['file']} back: an earlier mutate was interrupted")
+    elif now != original:
+        raise Stop(f"{left['file']} was edited while mutate had changed it. Compare it with "
+                   f"{ORIGINAL.relative_to(ROOT)}, then delete that file and {BACKUP.relative_to(ROOT)}")
+    BACKUP.unlink()
+    ORIGINAL.unlink()
+
+
+def try_mutant(config, suite, args, env, name, number, new):
+    """caught, survived or invalid."""
+    path = ROOT / name
+    original = path.read_bytes()
+    lines = original.decode("utf-8").split("\n")
+    lines[number - 1] = new
+    mutant = "\n".join(lines).encode("utf-8")
+    ORIGINAL.write_bytes(original)
+    BACKUP.write_text(json.dumps({"pid": os.getpid(), "file": name, "mutant": digest(mutant)}), encoding="utf-8")
+    Trial.timed_out = False
+    try:
+        path.write_bytes(mutant)
+        result = run_suite(config, suite, args, env)
+        return "caught" if Trial.timed_out or result.status or result.failed else "survived"
+    except Stop:
+        return "caught" if Trial.timed_out else "invalid"
+    finally:
+        restore()
+
+
+def mutate(args):
+    usage = "usage: scripts/tdd mutate [--since main] [--max 30] [@suite] [test arguments]"
+    since, most = "", 30
+    while args and args[0] in ("--since", "--max"):
+        if len(args) < 2 or (args[0] == "--max" and not re.fullmatch(r"[1-9]\d*", args[1])):
+            raise Stop(usage)
+        if args[0] == "--since":
+            since = args[1]
+        else:
+            most = int(args[1])
+        args = args[2:]
+    config = load_config()
+    suite, rest = pick_suite(config, args)
+    rest = rest or config["suites"][suite].get("all", [])
+    folder = folder_of(config["suites"][suite], f"suite {suite}")
+
+    changed = {name: lines for name, lines in changed_lines(since).items() if folder in (ROOT / name).resolve().parents}
+    if not changed:
+        raise Stop(f"no code of @{suite} changed since {since or 'the last commit'}. "
+                   "For work that is committed, name the branch it started from: --since main")
+    found = []
+    for name, lines in changed.items():
+        try:
+            text = (ROOT / name).read_bytes().decode("utf-8")
+        except UnicodeDecodeError:
+            continue
+        found += [(name, number, text.split("\n")[number - 1], new) for number, new in mutants(name, text, lines)]
+    if not found:
+        print("tdd: nothing to break in the changed lines: no condition, calculation or call")
+        return
+    chosen = [found[i * len(found) // most] for i in range(most)] if len(found) > most else found
+
+    print("tdd: the tests as they are", flush=True)
+    counts = {"caught": 0, "survived": 0, "invalid": 0}
+    survivors = []
+    signal.signal(signal.SIGTERM, signal.default_int_handler)  # so that the code is put back
+    with tempfile.TemporaryDirectory(prefix="tdd-") as cache:
+        # Python would take a change of the same size within the same second for the old code.
+        env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1", PYTHONPYCACHEPREFIX=cache)
+        start = time.monotonic()
+        result = run_suite(config, suite, rest, env)
+        if result.status or result.failed or not result.passed:
+            raise Stop("the tests must pass first" if result.passed + result.failed else "no test ran, so none can pass first")
+        Trial.seconds = config.get("mutate_timeout") or max(60, 5 * (time.monotonic() - start))
+        print(f"tdd: trying {len(chosen)} of {len(found)} small changes to the code, one at a time", flush=True)
+        for name, number, old, new in chosen:
+            outcome = try_mutant(config, suite, rest, env, name, number, new)
+            counts[outcome] += 1
+            if outcome == "survived":
+                survivors.append(f"{name}:{number}\n    {old.strip()}\n    -> "
+                                 + (new.strip() if new.strip() not in ("", "pass") else "without this line"))
+                print(f"tdd: no test noticed {survivors[-1]}", flush=True)
+    valid = counts["caught"] + counts["survived"]
+    invalid = f" ({counts['invalid']} did not compile or load, and do not count)" if counts["invalid"] else ""
+    summary = f"the tests noticed {counts['caught']} of {valid} changes{invalid}"
+    if not valid:
+        raise Stop(f"{summary}: this says nothing about the tests")
+    if survivors:
+        raise Stop(f"{summary}. For each one above, add the check that would fail, or remove code that nothing needs. "
+                   "Leave a change that makes no difference to a user, and say so")
+    print(f"tdd: {summary}")
+
+
 def main(argv):
     command, args = (argv[0] if argv else ""), argv[1:]
     try:
+        if command in ("red", "green", "gate", "mutate"):
+            restore()
         if command in ("red", "green"):
             cycle(command, args)
+        elif command == "mutate":
+            mutate(args)
         elif command == "gate" and args == ["--no-feature"]:
             gate(feature=False)
         elif command in ("check", "gate", "hook", "suites") and not args:

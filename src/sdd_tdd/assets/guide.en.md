@@ -136,6 +136,7 @@ scripts/tdd green T004 [@suite] <test>      # the same test must pass
 scripts/tdd check                           # red, green, the three levels and every scenario
 scripts/tdd gate                            # check + linters + every suite
 scripts/tdd gate --no-feature               # linters + every suite, for CI and work without a spec
+scripts/tdd mutate                          # break the changed lines: does a test notice?
 ```
 
 `T004` is the id of the `Test (…):` task in `tasks.md`. `<test>` is the arguments of the test framework. With more than one suite,
@@ -168,6 +169,27 @@ scripts/tdd green BUG-12 [@suite] <test>    # the same test passes after the fix
 
 Use the id of your ticket (`PAY-42`) or a short name (`BUG-empty-cart`). No active feature is needed. The runs are noted in
 `specs/bugs/<id>.md`, and `gate` fails while a bug has a red run without a green one. Delete the file if you drop the fix.
+
+### Would a test notice?
+
+A test can go from red to green and still check too little. `mutate` makes small changes to the lines you changed, one at a time, and
+runs the suite for each: `<` becomes `<=`, `&&` becomes `||`, an `if` is reversed, a call is left out. A change that no test notices
+is reported:
+
+```sh
+scripts/tdd mutate @unit                    # lines that are not committed yet
+scripts/tdd mutate --since main @unit       # every line since the branch began
+scripts/tdd mutate --max 100 @unit src/cart # more than 30 changes, with only these tests
+```
+
+- For each reported line, add the check that would have failed. The new test passes at once, so its task is a `Characterize:` task.
+- Some changes make no difference to anybody, such as `<` for `<=` where both give the same result. Leave those.
+- Name the suite that is meant to cover the code. Code that only another suite tests is reported as unnoticed.
+- The suite runs once per change, so use a fast one. A suite that writes to a database does so with broken code: use a test database.
+- The code is changed in place and put back after each run. Do not edit it meanwhile. After a crash, the next `scripts/tdd` run
+  puts it back.
+- It is not part of `gate`, since a person has to judge the result. It needs git, and works best on formatted code. With the runner
+  `exit`, a change that does not compile counts as noticed.
 
 ## CI
 
@@ -222,6 +244,7 @@ stubs and refactoring are fine without a red test. `--no-hooks` takes it out aga
 | `suites.*.gate` | `false` leaves this suite out of `gate` |
 | `gate` | Commands that must pass before the tests run: linters, type checks |
 | `setup` | Bash that runs once at the start of `gate`; what it exports is there for the steps after it. `red` and `green` do not run it |
+| `mutate_timeout` | Seconds after which `mutate` stops a run and counts the change as noticed. By default 5 times a normal run, at least 60 |
 | `skip_patterns` | Regexes to look for in test output, for tests that skip themselves and still report a pass |
 
 Other frameworks: use `junit` if it can write a JUnit XML file, with `{report}` where the file path goes, such as

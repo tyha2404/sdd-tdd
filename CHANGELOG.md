@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `scripts/tdd mutate` breaks the changed lines on purpose, one small change at a time, and reports the ones that no test notices. It
+  works with every suite, needs git and is not part of `gate`. The implement and converge steps use it.
 - The diagram in the guides shows bug fixes with `scripts/tdd`, the ids of scenarios and edge cases, and edge cases found late. The
   READMEs have a short one.
 

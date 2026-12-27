@@ -135,6 +135,7 @@ scripts/tdd green T004 [@suite] <test>      # đúng test đó phải đạt
 scripts/tdd check                           # đủ đỏ, xanh, ba cấp test và mọi kịch bản
 scripts/tdd gate                            # check + linter + mọi suite
 scripts/tdd gate --no-feature               # linter + mọi suite, cho CI và việc không có spec
+scripts/tdd mutate                          # cố ý làm hỏng các dòng vừa sửa: test có nhận ra không?
 ```
 
 `T004` là mã của task `Test (…):` trong `tasks.md`. `<test>` là tham số của framework test. Có nhiều suite thì phải ghi `@suite`:
@@ -165,6 +166,27 @@ scripts/tdd green BUG-12 [@suite] <test>    # đúng test đó phải đạt sau
 
 Dùng mã ticket (`PAY-42`) hoặc một tên ngắn (`BUG-empty-cart`). Không cần tính năng nào đang mở. Kết quả được ghi vào
 `specs/bugs/<mã>.md`, và `gate` báo lỗi khi còn lỗi đã đỏ mà chưa xanh. Nếu bỏ không sửa nữa thì xoá file đó.
+
+### Test có nhận ra không?
+
+Một test có thể đi từ đỏ sang xanh mà vẫn kiểm tra quá ít. `mutate` thay đổi nhỏ trên những dòng bạn vừa sửa, mỗi lần một chỗ, rồi
+chạy suite: `<` thành `<=`, `&&` thành `||`, một `if` bị đảo ngược, một lời gọi hàm bị bỏ đi. Thay đổi nào không test nào nhận ra thì
+được báo lại:
+
+```sh
+scripts/tdd mutate @unit                    # các dòng chưa commit
+scripts/tdd mutate --since main @unit       # mọi dòng từ khi tách nhánh
+scripts/tdd mutate --max 100 @unit src/cart # hơn 30 thay đổi, chỉ với các test này
+```
+
+- Với mỗi dòng được báo, thêm phép kiểm tra đáng lẽ phải thất bại. Test mới sẽ đạt ngay, nên task của nó là task `Characterize:`.
+- Có thay đổi không ảnh hưởng tới ai, như `<` thay cho `<=` khi cả hai cho cùng kết quả. Cứ để nguyên.
+- Chỉ rõ suite có nhiệm vụ kiểm tra phần code đó. Code chỉ được suite khác kiểm tra vẫn bị báo là không ai nhận ra.
+- Mỗi thay đổi chạy cả suite một lần, nên hãy dùng suite nhanh. Suite có ghi database sẽ ghi bằng code hỏng: hãy dùng database test.
+- Code được sửa tại chỗ và trả lại sau mỗi lần chạy. Đừng sửa code trong lúc đó. Nếu bị ngắt đột ngột, lần chạy `scripts/tdd` sau
+  sẽ trả lại code cũ.
+- Lệnh này không nằm trong `gate`, vì cần người đánh giá kết quả. Nó cần git, và hợp nhất với code đã được format. Với runner `exit`,
+  thay đổi làm code không biên dịch được vẫn tính là đã nhận ra.
 
 ## CI
 
@@ -219,6 +241,7 @@ vì viết hàm rỗng và refactor không cần test đỏ. `--no-hooks` để 
 | `suites.*.gate` | `false` để `gate` bỏ qua suite này |
 | `gate` | Lệnh phải đạt trước khi chạy test: linter, kiểm tra kiểu |
 | `setup` | Đoạn bash chạy một lần ở đầu `gate`; biến được `export` có hiệu lực cho các bước sau. `red` và `green` không chạy nó |
+| `mutate_timeout` | Số giây trước khi `mutate` dừng một lần chạy và tính là đã nhận ra. Mặc định gấp 5 lần chạy thường, ít nhất 60 |
 | `skip_patterns` | Regex tìm trong output của test, cho những test tự bỏ qua mà vẫn báo đạt |
 
 Framework khác: dùng `junit` nếu nó ghi được file JUnit XML, đặt `{report}` vào chỗ đường dẫn file, như

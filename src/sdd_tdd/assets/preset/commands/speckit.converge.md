@@ -13,7 +13,8 @@ Apply these rules in the assessment below:
   Propose it to the user for the spec, with the next free id (`EC7`), and use that id in the task you append.
 - A test at the wrong level is a `partial` finding: an e2e test that goes around the product's real entrance, or an
   integration test that replaces the service it is about with a mock.
-- Read the tests too: one that would still pass with the behavior removed is a `partial` finding.
+- Read the tests too: one that would still pass with the behavior removed is a `partial` finding. `scripts/tdd mutate --since
+  <main branch> [@suite]` finds such lines; it changes the code while it runs and puts it back.
 - Write appended work as pairs, a `Test (unit):`, `Test (integration):` or `Test (e2e):` task followed by its
   implementation task. If only the test is missing and the code is right, append a `Characterize:` task.
 

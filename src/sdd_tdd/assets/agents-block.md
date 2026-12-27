@@ -11,6 +11,7 @@ scripts/tdd red   T004 [@suite] <test>    # the new test must fail (recorded in 
 scripts/tdd green T004 [@suite] <test>    # the same test must pass
 scripts/tdd gate                          # red and green for every test task, linters, every suite
 scripts/tdd gate --no-feature             # the same without a feature: bug fixes, refactoring, CI
+scripts/tdd mutate [--since main] [@suite]  # breaks the changed lines one by one: does a test notice?
 ```
 
 A feature needs unit, integration and e2e tests, unless `plan.md` gives a reason (`scripts/tdd check` enforces this).
