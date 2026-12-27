@@ -20,6 +20,31 @@ Sau đó xem lại `.specify/tdd.json`, commit, mở Claude Code và gõ `/speck
 
 Đồng đội và CI không cần cài package: mọi thứ đã nằm trong repo của dự án, và `scripts/tdd` chỉ cần Python 3.9+.
 
+## Quy trình
+
+```mermaid
+flowchart TD
+    feature(["Tính năng mới"]) --> specify["Spec<br/>bạn duyệt"] --> plan["Plan<br/>bạn duyệt"] --> tasks["Tasks<br/>bạn duyệt"]
+    tasks --> e2eRed["E2E test<br/>ĐỎ"] --> red["Unit hoặc integration test<br/>ĐỎ"] --> green["Code tối thiểu<br/>XANH"] --> refactor["Refactor"]
+    refactor -- "hành vi tiếp theo" --> red
+    refactor -- "story đã đủ" --> e2eGreen["E2E test<br/>XANH"]
+    e2eGreen -- "story tiếp theo" --> e2eRed
+    e2eGreen --> converge["So code và test<br/>với spec"]
+    converge -- "còn thiếu" --> e2eRed
+    converge --> gate["scripts/tdd gate"] --> done(["Xong"])
+    bug(["Lỗi"]) --> bugRed["Test tái hiện lỗi<br/>ĐỎ"] --> bugGreen["Sửa<br/>XANH"] -- "--no-feature" --> gate
+
+    classDef human fill:#fde68a,stroke:#b45309,color:#111
+    classDef bad fill:#fecaca,stroke:#b91c1c,color:#111
+    classDef good fill:#bbf7d0,stroke:#15803d,color:#111
+    class specify,plan,tasks human
+    class e2eRed,red,bugRed bad
+    class e2eGreen,green,bugGreen,done good
+```
+
+Vàng là chỗ bạn duyệt, đỏ là test phải thất bại, xanh là test phải đạt. Sơ đồ đầy đủ nằm trong
+[hướng dẫn](src/sdd_tdd/assets/guide.vi.md).
+
 ## `init` làm gì
 
 - Cài Spec Kit, preset test-first và workflow có ba cổng duyệt.

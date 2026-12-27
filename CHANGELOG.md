@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- The diagram in the guides shows bug fixes with `scripts/tdd`, the ids of scenarios and edge cases, and edge cases found late. The
+  READMEs have a short one.
+
 ## 1.1.0 - 2026-12-27
 
 - `.specify/project/` holds a project's own rules for the steps and templates. `init` adds them to the installed ones, so they survive

@@ -16,7 +16,7 @@ flowchart TD
 
     subgraph SDD ["PART 1 · SDD: what to build"]
         constitution[["constitution.md<br/>principles for every step"]] -.-> specify
-        specify["1 · /speckit-specify<br/>→ spec.md<br/>user stories, acceptance scenarios"] --> clear{"Anything unclear?"}
+        specify["1 · /speckit-specify<br/>→ spec.md<br/>user stories, scenarios US1/AC1, edge cases EC1"] --> clear{"Anything unclear?"}
         clear -- "yes" --> clarify["2 · /speckit-clarify<br/>→ updates spec.md"]
         clarify --> g1
         clear -- "no" --> g1{"YOU REVIEW<br/>the spec"}
@@ -24,7 +24,7 @@ flowchart TD
         g1 -- "ok" --> plan["3 · /speckit-plan<br/>→ plan.md<br/>Test Strategy: levels, suites"]
         plan --> g2{"YOU REVIEW<br/>the plan"}
         g2 -- "change" --> plan
-        g2 -- "ok" --> tasks["4 · /speckit-tasks<br/>→ tasks.md<br/>tests come before code"]
+        g2 -- "ok" --> tasks["4 · /speckit-tasks<br/>→ tasks.md<br/>tests come before code, and name their AC or EC"]
         tasks --> analyze["5 · /speckit-analyze<br/>finds contradictions"]
         analyze --> g3{"YOU REVIEW<br/>the tasks"}
         g3 -- "change" --> tasks
@@ -52,18 +52,20 @@ flowchart TD
 
     subgraph VERIFY ["PART 3 · Verify: does the code match the spec"]
         converge["7 · /speckit-converge<br/>compares code and tests with the spec"] --> gap{"Anything missing?"}
-        gap -- "no" --> gate["8 · tdd gate<br/>red, green and 3 levels<br/>linters<br/>every test suite"]
+        gap -- "no" --> gate["8 · tdd gate<br/>red, green and 3 levels<br/>a test for every AC and EC<br/>linters<br/>every test suite"]
         gate --> pass{"Passes?"}
     end
 
-    gap -- "yes: add tasks" --> e2eRed
+    gap -- "a test or code:<br/>add tasks" --> e2eRed
+    gap -- "an edge case that<br/>the spec does not list" --> late{"YOU REVIEW<br/>add it to spec.md<br/>with the next EC id"}
+    late -- "ok: add tasks" --> e2eRed
     pass -- "no: fix" --> gate
     pass -- "ok" --> done(["DONE<br/>docs updated<br/>report says what was checked by hand"])
 
     subgraph SHORT ["SHORT PATH · no spec needed"]
-        bugRed["Write a test that reproduces it<br/>run it → RED"] --> bugGreen["Fix it → GREEN"]
+        bugRed["Write a test that reproduces it<br/>tdd red BUG-12 → RED"] --> bugGreen["Fix it<br/>tdd green BUG-12 → GREEN"]
         charac["Missing tests? Write<br/>Characterize tests → GREEN"] --> reshape["Restructure<br/>tests stay GREEN"]
-        bugGreen --> ci["linters and<br/>all tests"]
+        bugGreen --> ci["tdd gate --no-feature<br/>linters and all tests"]
         reshape --> ci
     end
 
@@ -73,7 +75,7 @@ flowchart TD
     classDef human fill:#fde68a,stroke:#b45309,color:#111
     classDef bad fill:#fecaca,stroke:#b91c1c,color:#111
     classDef good fill:#bbf7d0,stroke:#15803d,color:#111
-    class g1,g2,g3 human
+    class g1,g2,g3,late human
     class e2eRed,red,bugRed bad
     class e2eGreen,green,bugGreen,done good
 ```

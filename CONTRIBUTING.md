@@ -31,5 +31,5 @@ diff of a project after `init`.
 
 ## Releasing
 
-Set the version in `pyproject.toml`, describe it in `CHANGELOG.md`, then push a tag such as `v1.0.0`. The release workflow tests, builds
-and creates a GitHub release. The package is not on PyPI. `uv tool install` takes `main`, so keep it releasable.
+Set the version in `pyproject.toml`, describe it in `CHANGELOG.md` and push `main`. When CI is green there, push a tag such as
+`v1.0.0`. The release workflow tests on Linux only, since CI covers macOS, then builds and creates a GitHub release. The package is not on PyPI. `uv tool install` takes `main`, so keep it releasable.

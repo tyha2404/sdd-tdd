@@ -8,6 +8,8 @@ permissions:
 jobs:
   test:
     uses: ./.github/workflows/ci.yml
+    # CI on main covers macOS. Its runners are often short, and a release should not wait for them.
+    with: { os: '["ubuntu-latest"]' }
   publish:
     needs: test
     runs-on: ubuntu-latest

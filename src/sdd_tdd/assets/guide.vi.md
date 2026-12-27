@@ -15,7 +15,7 @@ flowchart TD
 
     subgraph SDD ["PHẦN 1 · SDD: làm gì"]
         constitution[["constitution.md<br/>nguyên tắc cho mọi bước"]] -.-> specify
-        specify["1 · /speckit-specify<br/>→ spec.md<br/>user story, kịch bản nghiệm thu"] --> clear{"Còn mơ hồ?"}
+        specify["1 · /speckit-specify<br/>→ spec.md<br/>user story, kịch bản US1/AC1, edge case EC1"] --> clear{"Còn mơ hồ?"}
         clear -- "có" --> clarify["2 · /speckit-clarify<br/>→ cập nhật spec.md"]
         clarify --> g1
         clear -- "không" --> g1{"BẠN DUYỆT<br/>spec"}
@@ -23,7 +23,7 @@ flowchart TD
         g1 -- "đạt" --> plan["3 · /speckit-plan<br/>→ plan.md<br/>Test Strategy: cấp test, suite"]
         plan --> g2{"BẠN DUYỆT<br/>plan"}
         g2 -- "sửa" --> plan
-        g2 -- "đạt" --> tasks["4 · /speckit-tasks<br/>→ tasks.md<br/>test đứng trước code"]
+        g2 -- "đạt" --> tasks["4 · /speckit-tasks<br/>→ tasks.md<br/>test đứng trước code, ghi rõ mã AC, EC"]
         tasks --> analyze["5 · /speckit-analyze<br/>tìm mâu thuẫn spec, plan, tasks"]
         analyze --> g3{"BẠN DUYỆT<br/>tasks"}
         g3 -- "sửa" --> tasks
@@ -51,18 +51,20 @@ flowchart TD
 
     subgraph VERIFY ["PHẦN 3 · Kiểm tra: code có đúng spec không"]
         converge["7 · /speckit-converge<br/>so code và test với spec"] --> gap{"Còn thiếu?"}
-        gap -- "đủ" --> gate["8 · tdd gate<br/>đủ đỏ, xanh và 3 cấp test<br/>linter<br/>mọi suite test"]
+        gap -- "đủ" --> gate["8 · tdd gate<br/>đủ đỏ, xanh và 3 cấp test<br/>mỗi AC, EC đều có test<br/>linter<br/>mọi suite test"]
         gate --> pass{"Đạt?"}
     end
 
-    gap -- "thiếu: thêm task" --> e2eRed
+    gap -- "thiếu test hoặc code:<br/>thêm task" --> e2eRed
+    gap -- "edge case<br/>chưa có trong spec" --> late{"BẠN DUYỆT<br/>thêm vào spec.md<br/>với mã EC tiếp theo"}
+    late -- "đạt: thêm task" --> e2eRed
     pass -- "lỗi: sửa" --> gate
     pass -- "đạt" --> done(["XONG<br/>tài liệu đã cập nhật<br/>báo cáo phần đã và chưa xem tay"])
 
     subgraph SHORT ["ĐƯỜNG NGẮN · không cần spec"]
-        bugRed["Viết test tái hiện lỗi<br/>chạy test → ĐỎ"] --> bugGreen["Sửa lỗi → XANH"]
+        bugRed["Viết test tái hiện lỗi<br/>tdd red BUG-12 → ĐỎ"] --> bugGreen["Sửa lỗi<br/>tdd green BUG-12 → XANH"]
         charac["Thiếu test thì viết<br/>test Characterize → XANH"] --> reshape["Đổi cấu trúc<br/>test vẫn XANH"]
-        bugGreen --> ci["linter và<br/>toàn bộ test"]
+        bugGreen --> ci["tdd gate --no-feature<br/>linter và toàn bộ test"]
         reshape --> ci
     end
 
@@ -72,7 +74,7 @@ flowchart TD
     classDef human fill:#fde68a,stroke:#b45309,color:#111
     classDef bad fill:#fecaca,stroke:#b91c1c,color:#111
     classDef good fill:#bbf7d0,stroke:#15803d,color:#111
-    class g1,g2,g3 human
+    class g1,g2,g3,late human
     class e2eRed,red,bugRed bad
     class e2eGreen,green,bugGreen,done good
 ```

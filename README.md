@@ -38,6 +38,29 @@ Your teammates and CI do not need this package: everything is in your repository
 
 ## How it works
 
+```mermaid
+flowchart TD
+    feature(["New feature"]) --> specify["Spec<br/>you review"] --> plan["Plan<br/>you review"] --> tasks["Tasks<br/>you review"]
+    tasks --> e2eRed["E2E test<br/>RED"] --> red["Unit or integration test<br/>RED"] --> green["Least code<br/>GREEN"] --> refactor["Refactor"]
+    refactor -- "next behavior" --> red
+    refactor -- "story complete" --> e2eGreen["E2E test<br/>GREEN"]
+    e2eGreen -- "next story" --> e2eRed
+    e2eGreen --> converge["Compare code and tests<br/>with the spec"]
+    converge -- "something is missing" --> e2eRed
+    converge --> gate["scripts/tdd gate"] --> done(["Done"])
+    bug(["Bug"]) --> bugRed["Test that reproduces it<br/>RED"] --> bugGreen["Fix<br/>GREEN"] -- "--no-feature" --> gate
+
+    classDef human fill:#fde68a,stroke:#b45309,color:#111
+    classDef bad fill:#fecaca,stroke:#b91c1c,color:#111
+    classDef good fill:#bbf7d0,stroke:#15803d,color:#111
+    class specify,plan,tasks human
+    class e2eRed,red,bugRed bad
+    class e2eGreen,green,bugGreen,done good
+```
+
+Yellow is where you review, red is a test that must fail, green is a test that must pass. The
+[guide](https://github.com/tyha2404/sdd-tdd/blob/main/src/sdd_tdd/assets/guide.en.md) has the full diagram.
+
 1. **Spec, plan, tasks**: your agent writes them, and you review each one. The plan has a table that gives every acceptance scenario
    a test, at unit, integration or e2e level. Scenarios and edge cases have ids, and the gate fails while one has no test.
 2. **Red, green, refactor**: `scripts/tdd red` accepts only a test that runs and fails. A build error, a skipped test, a name that
