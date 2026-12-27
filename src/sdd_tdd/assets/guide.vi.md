@@ -181,7 +181,8 @@ scripts/tdd mutate --max 100 @unit src/cart # hơn 30 thay đổi, chỉ với c
 
 - Với mỗi dòng được báo, thêm phép kiểm tra đáng lẽ phải thất bại. Test mới sẽ đạt ngay, nên task của nó là task `Characterize:`.
 - Có thay đổi không ảnh hưởng tới ai, như `<` thay cho `<=` khi cả hai cho cùng kết quả. Cứ để nguyên.
-- Chỉ rõ suite có nhiệm vụ kiểm tra phần code đó. Code chỉ được suite khác kiểm tra vẫn bị báo là không ai nhận ra.
+- Chỉ rõ suite có nhiệm vụ kiểm tra phần code đó. Code chỉ được suite khác kiểm tra vẫn bị báo là không ai nhận ra. Code thuộc
+  ngôn ngữ mà framework không test được thì được bỏ qua: cargo không làm hỏng TypeScript.
 - Mỗi thay đổi chạy cả suite một lần, nên hãy dùng suite nhanh. Suite có ghi database sẽ ghi bằng code hỏng: hãy dùng database test.
 - Code được sửa tại chỗ và trả lại sau mỗi lần chạy. Đừng sửa code trong lúc đó. Nếu bị ngắt đột ngột, lần chạy `scripts/tdd` sau
   sẽ trả lại code cũ.

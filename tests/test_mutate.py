@@ -66,6 +66,22 @@ def test_new_files_and_commits_since_a_branch(repo):
     assert "nowhere" in p.said
 
 
+def test_only_code_in_the_language_of_the_suite(repo):
+    p = repo
+    p.config({**PY, "any": {"runner": "exit", "command": "true"}})
+    p.write("test_a.py", STRONG)
+    p.write("web.ts", "export const adult = (age: number) => age >= 18;\n")
+    assert not p.tdd("mutate", "@py")
+    assert "no code of @py changed" in p.said and "web.ts" in p.said, p.said
+
+    p.write("a.py", OLD + AGE)
+    assert p.tdd("mutate", "@py"), p.said
+    assert "1 of 1" in p.said, p.said
+
+    assert not p.tdd("mutate", "@any")
+    assert "web.ts:1" in p.said, "a command can test any language: " + p.said
+
+
 def test_text_comments_and_tests_are_left_alone(repo):
     p = repo
     p.write("a.py", OLD + 'def text():\n    """a > b and c"""\n    return "x == y"  # n < 1\n')

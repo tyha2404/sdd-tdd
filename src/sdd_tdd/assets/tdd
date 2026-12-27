@@ -565,6 +565,12 @@ def suites():
 
 # --- reminder for coding agents ----------------------------------------------
 
+SCRIPT = (".js", ".jsx", ".cjs", ".mjs", ".ts", ".tsx", ".vue", ".svelte")
+# What a runner can test. The ones that are not here start a program or a page, which can be in any language.
+LANGUAGES = {
+    "cargo": (".rs", ".c", ".cc", ".cpp", ".h", ".hpp"), "go": (".go", ".c", ".cc", ".cpp", ".h", ".hpp"),
+    "vitest": SCRIPT, "jest": SCRIPT, "node": SCRIPT, "pytest": (".py",),
+}
 CODE = re.compile(r"\.(c|cc|cpp|cs|dart|ex|exs|go|h|hpp|java|js|jsx|cjs|mjs|kt|php|py|rb|rs|scala|svelte|swift|ts|tsx|vue)$")
 TEST = re.compile(r"(^|/)(tests?|specs?|__tests__|e2e|testdata|fixtures)/|(^|/)(test_|conftest\.)|[._-](test|spec)\.|Tests?\.\w+$")
 
@@ -767,8 +773,13 @@ def mutate(args):
     folder = folder_of(config["suites"][suite], f"suite {suite}")
 
     changed = {name: lines for name, lines in changed_lines(since).items() if folder in (ROOT / name).resolve().parents}
+    languages = LANGUAGES.get(config["suites"][suite]["runner"])
+    others = [name for name in changed if languages and Path(name).suffix not in languages]
+    for name in others:
+        del changed[name]
     if not changed:
-        raise Stop(f"no code of @{suite} changed since {since or 'the last commit'}. "
+        other = f" (only code in another language, such as {others[0]})" if others else ""
+        raise Stop(f"no code of @{suite} changed since {since or 'the last commit'}{other}. "
                    "For work that is committed, name the branch it started from: --since main")
     found = []
     for name, lines in changed.items():

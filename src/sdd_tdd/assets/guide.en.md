@@ -184,7 +184,8 @@ scripts/tdd mutate --max 100 @unit src/cart # more than 30 changes, with only th
 
 - For each reported line, add the check that would have failed. The new test passes at once, so its task is a `Characterize:` task.
 - Some changes make no difference to anybody, such as `<` for `<=` where both give the same result. Leave those.
-- Name the suite that is meant to cover the code. Code that only another suite tests is reported as unnoticed.
+- Name the suite that is meant to cover the code. Code that only another suite tests is reported as unnoticed. Code in a language
+  that the framework cannot test is left out: cargo does not break TypeScript.
 - The suite runs once per change, so use a fast one. A suite that writes to a database does so with broken code: use a test database.
 - The code is changed in place and put back after each run. Do not edit it meanwhile. After a crash, the next `scripts/tdd` run
   puts it back.
